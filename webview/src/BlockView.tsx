@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BlockRegion, FlowGraph } from '../../src/core/types';
 
 /**
@@ -117,7 +117,7 @@ function layout(depths: Map<string, number>, regions: BlockRegion[]) {
   const width = spec.reduce((max, layer) => Math.max(max, layer.width), 0);
 
   const placed = new Map<string, Placed>();
-  const boxes: { depth: number; y: number; height: number }[] = [];
+  const boxes: { depth: number; y: number; height: number; count: number }[] = [];
   let y = 0;
   for (const layer of spec) {
     const x0 = (width - layer.width) / 2;
@@ -130,7 +130,7 @@ function layout(depths: Map<string, number>, regions: BlockRegion[]) {
         y: y + row * (CARD_H + GAP_Y),
       });
     });
-    boxes.push({ depth: layer.depth, y, height: layer.height });
+    boxes.push({ depth: layer.depth, y, height: layer.height, count: layer.items.length });
     y += layer.height + LAYER_GAP;
   }
   return { placed, boxes, width, height: Math.max(0, y - LAYER_GAP) };
@@ -258,7 +258,7 @@ export function BlockView({ graph, onReveal }: Props) {
                       rx={9} fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.05)"
                     />
                     <text x={8} y={box.y + 12} fill="var(--fc-dim)" fontSize={9}>
-                      第 {box.depth} 层
+                      第 {box.depth} 层 · {box.count} 块
                     </text>
                   </g>
                 ))}
@@ -318,7 +318,7 @@ export function BlockView({ graph, onReveal }: Props) {
                         {text.length > 16 ? `${text.slice(0, 15)}…` : text}
                       </text>
                       <text x={10} y={30} fontSize={9} fill="var(--fc-dim)">
-                        {region.size} 段 · L{region.startLine}–{region.endLine}
+                        {region.size} 元素 · L{region.startLine}–{region.endLine}
                       </text>
                       <title>
                         {`${raw}\n${region.condition ?? ''}\n进入: ${region.inputs.join(', ') || '—'}\n输出: ${region.outputs.join(', ') || '—'}`}
@@ -334,7 +334,7 @@ export function BlockView({ graph, onReveal }: Props) {
             <div className="blockview-detail">
               <div className="blockview-detail-head">
                 <b>{current.name || current.label || current.id}</b>
-                <span>{current.size} 段 · L{current.startLine}–{current.endLine}</span>
+                <span>{current.size} 元素 · L{current.startLine}–{current.endLine}</span>
                 {current.outputs.length > 0 && <span>→ {current.outputs.slice(0, 4).join(', ')}</span>}
               </div>
               {current.nodes.length === 0 && <p className="blockview-node">（该块没有可下钻的节点）</p>}
@@ -367,3 +367,4 @@ export function BlockView({ graph, onReveal }: Props) {
     </>
   );
 }
+
