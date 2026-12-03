@@ -14,12 +14,33 @@ import type {
   ValueNode,
 } from './types';
 
-export const NODE_WIDTH = 230;
-export const NODE_HEADER = 66;
-export const NODE_ROW = 27;
-export const NODE_PAD_BOTTOM = 14;
-export const VALUE_WIDTH = 112;
-export const VALUE_HEIGHT = 46;
+/**
+ * Canvas font scale (webview-only config). All node/value geometry constants
+ * below derive from it so text and boxes grow together; gaps between elements
+ * deliberately stay fixed, so raising the scale makes fonts bigger relative
+ * to the graph instead of just scaling the whole picture.
+ */
+let fontScale = 1;
+export function setFontScale(scale: number): void {
+  fontScale = scale;
+}
+export function getFontScale(): number {
+  return fontScale;
+}
+
+const BASE_NODE_WIDTH = 230;
+const BASE_NODE_HEADER = 66;
+const BASE_NODE_ROW = 27;
+const BASE_NODE_PAD_BOTTOM = 14;
+const BASE_VALUE_WIDTH = 112;
+const BASE_VALUE_HEIGHT = 46;
+
+export const NODE_WIDTH = (): number => BASE_NODE_WIDTH * fontScale;
+export const NODE_HEADER = (): number => BASE_NODE_HEADER * fontScale;
+export const NODE_ROW = (): number => BASE_NODE_ROW * fontScale;
+export const NODE_PAD_BOTTOM = (): number => BASE_NODE_PAD_BOTTOM * fontScale;
+export const VALUE_WIDTH = (): number => BASE_VALUE_WIDTH * fontScale;
+export const VALUE_HEIGHT = (): number => BASE_VALUE_HEIGHT * fontScale;
 /**
  * Horizontal distance between a value pill's right edge and the method node it
  * feeds. Kept wider than the port hit target (26px) so the two clickable port
@@ -34,11 +55,11 @@ export function uid(prefix = 'id'): string {
 }
 
 export function nodeHeight(node: MethodNode): number {
-  return NODE_HEADER + Math.max(1, Math.max(node.inputs.length, node.outputs.length)) * NODE_ROW + NODE_PAD_BOTTOM;
+  return NODE_HEADER() + Math.max(1, Math.max(node.inputs.length, node.outputs.length)) * NODE_ROW() + NODE_PAD_BOTTOM();
 }
 
 export function nodeSize(node: MethodNode): { width: number; height: number } {
-  return { width: NODE_WIDTH, height: nodeHeight(node) };
+  return { width: NODE_WIDTH(), height: nodeHeight(node) };
 }
 
 export function createMethodNode(spec: MethodSpec, position: Point, id = uid('n')): MethodNode {  const inputs: Port[] = spec.params.map((p, i) => ({
@@ -141,13 +162,13 @@ export function portPosition(
   if (isValueNode(node)) {
     if (orientation === 'vertical') {
       return {
-        x: node.position.x + VALUE_WIDTH / 2,
-        y: endpoint.port.endsWith(':in') ? node.position.y : node.position.y + VALUE_HEIGHT,
+        x: node.position.x + VALUE_WIDTH() / 2,
+        y: endpoint.port.endsWith(':in') ? node.position.y : node.position.y + VALUE_HEIGHT(),
       };
     }
     return {
-      x: endpoint.port.endsWith(':in') ? node.position.x : node.position.x + VALUE_WIDTH,
-      y: node.position.y + VALUE_HEIGHT / 2,
+      x: endpoint.port.endsWith(':in') ? node.position.x : node.position.x + VALUE_WIDTH(),
+      y: node.position.y + VALUE_HEIGHT() / 2,
     };
   }
   if (orientation === 'vertical') {
@@ -155,7 +176,7 @@ export function portPosition(
     const ports = isInput ? node.inputs : node.outputs;
     const index = Math.max(0, ports.findIndex((port) => port.id === endpoint.port));
     return {
-      x: node.position.x + (NODE_WIDTH * (index + 1)) / (ports.length + 1),
+      x: node.position.x + (NODE_WIDTH() * (index + 1)) / (ports.length + 1),
       y: isInput ? node.position.y : node.position.y + nodeHeight(node),
     };
   }
@@ -163,13 +184,13 @@ export function portPosition(
     const idx = node.inputs.findIndex((p) => p.id === endpoint.port);
     return {
       x: node.position.x,
-      y: node.position.y + NODE_HEADER + Math.max(0, idx) * NODE_ROW + NODE_ROW / 2,
+      y: node.position.y + NODE_HEADER() + Math.max(0, idx) * NODE_ROW() + NODE_ROW() / 2,
     };
   }
   const idx = node.outputs.findIndex((p) => p.id === endpoint.port);
   return {
-    x: node.position.x + NODE_WIDTH,
-    y: node.position.y + NODE_HEADER + Math.max(0, idx) * NODE_ROW + NODE_ROW / 2,
+    x: node.position.x + NODE_WIDTH(),
+    y: node.position.y + NODE_HEADER() + Math.max(0, idx) * NODE_ROW() + NODE_ROW() / 2,
   };
 }
 
@@ -483,15 +504,15 @@ export function graphBounds(graph: FlowGraph): { x: number; y: number; width: nu
   for (const n of graph.nodes) {
     minX = Math.min(minX, n.position.x);
     minY = Math.min(minY, n.position.y);
-    maxX = Math.max(maxX, n.position.x + NODE_WIDTH);
+    maxX = Math.max(maxX, n.position.x + NODE_WIDTH());
     maxY = Math.max(maxY, n.position.y + nodeHeight(n));
   }
   for (const v of graph.values) {
     if (v.hidden) continue;
     minX = Math.min(minX, v.position.x);
     minY = Math.min(minY, v.position.y);
-    maxX = Math.max(maxX, v.position.x + VALUE_WIDTH);
-    maxY = Math.max(maxY, v.position.y + VALUE_HEIGHT);
+    maxX = Math.max(maxX, v.position.x + VALUE_WIDTH());
+    maxY = Math.max(maxY, v.position.y + VALUE_HEIGHT());
   }
   if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 };
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
@@ -513,8 +534,8 @@ function overlaps(
 /** Find a nearby free spot for a new block, so dropped methods never stack. */
 export function findFreeSpot(graph: FlowGraph, desired: Point, width: number, height: number): Point {
   const obstacles = [
-    ...graph.nodes.map((n) => ({ x: n.position.x, y: n.position.y, width: NODE_WIDTH, height: nodeHeight(n) })),
-    ...graph.values.map((v) => ({ x: v.position.x, y: v.position.y, width: VALUE_WIDTH, height: VALUE_HEIGHT })),
+    ...graph.nodes.map((n) => ({ x: n.position.x, y: n.position.y, width: NODE_WIDTH(), height: nodeHeight(n) })),
+    ...graph.values.map((v) => ({ x: v.position.x, y: v.position.y, width: VALUE_WIDTH(), height: VALUE_HEIGHT() })),
   ];
   const gap = 26;
   const stepX = width + 48;

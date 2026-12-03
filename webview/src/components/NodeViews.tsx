@@ -95,7 +95,7 @@ export function MethodNodeView({
       className={`node ${selected ? 'is-selected' : ''} ${node.origin === 'user' ? 'is-user' : ''} ${dimmed ? 'is-dimmed' : ''} ${vertical ? 'is-vertical' : ''} ${linkTarget?.node === node.id ? 'is-accept' : ''}`}
       data-node-id={node.id}
       data-node-kind="method"
-      style={{ left: node.position.x, top: node.position.y, width: NODE_WIDTH, height, ['--node-color' as string]: color }}
+      style={{ left: node.position.x, top: node.position.y, width: NODE_WIDTH(), height, ['--node-color' as string]: color }}
       onPointerDown={(event) => {
         // Ports handle their own press (link drag or focus).
         if ((event.target as HTMLElement).closest('[data-port-node]')) return;
@@ -179,7 +179,7 @@ export function MethodNodeView({
             linkTarget?.node === node.id &&
             ((input && input.id === linkTarget.port) || (output && output.id === linkTarget.port));
           return (
-            <div className={`node-row ${targetRow ? 'is-target-row' : ''}`} key={index} style={{ height: NODE_ROW }}>
+            <div className={`node-row ${targetRow ? 'is-target-row' : ''}`} key={index} style={{ height: NODE_ROW() }}>
               <div
                 className={`row-side row-in ${input && onEditParam ? 'is-editable' : ''}`}
                 title={input && onEditParam ? '点击编辑这个输入参数' : undefined}

@@ -95,12 +95,12 @@ export function demoStats(graph: FlowGraph): { width: number; height: number } {
   let w = 0;
   let h = 0;
   for (const n of graph.nodes) {
-    w = Math.max(w, n.position.x + NODE_WIDTH);
+    w = Math.max(w, n.position.x + NODE_WIDTH());
     h = Math.max(h, n.position.y + nodeHeight(n));
   }
   for (const v of graph.values) {
     if (v.hidden) continue;
-    w = Math.max(w, v.position.x + VALUE_WIDTH);
+    w = Math.max(w, v.position.x + VALUE_WIDTH());
     h = Math.max(h, v.position.y + 46);
   }
   return { width: w, height: h };

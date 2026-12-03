@@ -159,11 +159,11 @@ function placeHorizontal(graph: FlowGraph, groups: MethodNode[][], options: Layo
     const outgoing = graph.edges.some((edge) => edge.from.node === value.id && methods.has(edge.to.node));
     return incoming && outgoing;
   });
-  const minGap = hasIntermediateValue ? H_GAP_MIN + VALUE_WIDTH + 30 : H_GAP_MIN;
+  const minGap = hasIntermediateValue ? H_GAP_MIN + VALUE_WIDTH() + 30 : H_GAP_MIN;
   const layerGap = options.layerGap ?? (() => {
     if (groups.length <= 1 || !targetW) return minGap;
-    const usable = targetW - 120 - VALUE_WIDTH * 2 - 60;
-    return clamp((usable - NODE_WIDTH * groups.length) / (groups.length - 1), minGap, H_GAP_MAX);
+    const usable = targetW - 120 - VALUE_WIDTH() * 2 - 60;
+    return clamp((usable - NODE_WIDTH() * groups.length) / (groups.length - 1), minGap, H_GAP_MAX);
   })();
 
   groups.forEach((nodes, layer) => {
@@ -241,7 +241,7 @@ function placeVertical(graph: FlowGraph, groups: MethodNode[][], options: Layout
   const total = sum + gap * boundaries;
   let y = targetH ? Math.max(40, (targetH - total) / 2) : 60;
   rows.forEach((row, rowIndex) => {
-    const rowWidth = row.length * NODE_WIDTH + Math.max(0, row.length - 1) * ROW_GAP;
+    const rowWidth = row.length * NODE_WIDTH() + Math.max(0, row.length - 1) * ROW_GAP;
     let x = targetW ? Math.max(SIDE_MARGIN, (targetW - rowWidth) / 2) : 60;
     const rowHeight = rowHeights[rowIndex];
     for (const node of row) {
@@ -249,7 +249,7 @@ function placeVertical(graph: FlowGraph, groups: MethodNode[][], options: Layout
         x,
         y: y + (rowHeight - nodeHeight(node)) / 2,
       };
-      x += NODE_WIDTH + ROW_GAP;
+      x += NODE_WIDTH() + ROW_GAP;
     }
     y += rowHeight + gap;
   });
@@ -262,7 +262,7 @@ function placeVertical(graph: FlowGraph, groups: MethodNode[][], options: Layout
  */
 function placeOrphanValues(orphans: ValueNode[], y: number): void {
   orphans.forEach((value, index) => {
-    value.position = { x: 60 + index * (VALUE_WIDTH + 18), y };
+    value.position = { x: 60 + index * (VALUE_WIDTH() + 18), y };
   });
 }
 
@@ -289,7 +289,7 @@ function placeValuesVertical(graph: FlowGraph): void {
       if (producer) {
         const port = portPosition(graph, edge.from, 'vertical');
         value.position = {
-          x: port.x - VALUE_WIDTH / 2,
+          x: port.x - VALUE_WIDTH() / 2,
           y: producer.position.y + nodeHeight(producer) + VALUE_GAP,
         };
         continue;
@@ -306,8 +306,8 @@ function placeValuesVertical(graph: FlowGraph): void {
     if (first) {
       const port = portPosition(graph, { node: first.node.id, port: first.port }, 'vertical');
       value.position = {
-        x: port.x - VALUE_WIDTH / 2,
-        y: first.node.position.y - VALUE_HEIGHT - VALUE_GAP,
+        x: port.x - VALUE_WIDTH() / 2,
+        y: first.node.position.y - VALUE_HEIGHT() - VALUE_GAP,
       };
     } else {
       orphans.push(value);
@@ -316,7 +316,7 @@ function placeValuesVertical(graph: FlowGraph): void {
 
   if (orphans.length) {
     const top = graph.nodes.length ? Math.min(...graph.nodes.map((node) => node.position.y)) : 60;
-    placeOrphanValues(orphans, top - VALUE_HEIGHT - 10);
+    placeOrphanValues(orphans, top - VALUE_HEIGHT() - 10);
   }
 
   if (outputs.length) {
@@ -328,11 +328,11 @@ function placeValuesVertical(graph: FlowGraph): void {
     const startY = Math.max(...sourceYs) + VALUE_GAP + 10;
     outputs.sort((a, b) => a.name.localeCompare(b.name));
     const minX = Math.min(...graph.nodes.map((node) => node.position.x));
-    const maxX = Math.max(...graph.nodes.map((node) => node.position.x + NODE_WIDTH));
+    const maxX = Math.max(...graph.nodes.map((node) => node.position.x + NODE_WIDTH()));
     const center = graph.nodes.length ? (minX + maxX) / 2 : 60;
     outputs.forEach((value, index) => {
       value.position = {
-        x: center - VALUE_WIDTH / 2 + (index - (outputs.length - 1) / 2) * (VALUE_WIDTH + 18),
+        x: center - VALUE_WIDTH() / 2 + (index - (outputs.length - 1) / 2) * (VALUE_WIDTH() + 18),
         y: startY,
       };
     });
@@ -344,7 +344,7 @@ function placeValues(graph: FlowGraph, orientation: FlowOrientation): void {
     placeValuesVertical(graph);
     return;
   }
-  const maxRight = Math.max(0, ...graph.nodes.map((n) => n.position.x + NODE_WIDTH));
+  const maxRight = Math.max(0, ...graph.nodes.map((n) => n.position.x + NODE_WIDTH()));
   const methods = new Set(graph.nodes.map((node) => node.id));
   const groups = new Map<string, { value: ValueNode; portY: number }[]>();
   const outputValues: ValueNode[] = [];
@@ -361,7 +361,7 @@ function placeValues(graph: FlowGraph, orientation: FlowOrientation): void {
 
     if (incomingMethods.length && outgoingMethods.length === 0) {
       const source = incomingMethods[incomingMethods.length - 1];
-      value.position.y = portPosition(graph, source.from).y - VALUE_HEIGHT / 2;
+      value.position.y = portPosition(graph, source.from).y - VALUE_HEIGHT() / 2;
       outputValues.push(value);
       continue;
     }
@@ -373,8 +373,8 @@ function placeValues(graph: FlowGraph, orientation: FlowOrientation): void {
       const producer = graph.nodes.find((node) => node.id === producerEdge.from.node);
       if (producer) {
         const portY = portPosition(graph, producerEdge.from).y;
-        const x = producer.position.x + NODE_WIDTH + 18;
-        value.position = { x, y: portY - VALUE_HEIGHT / 2 };
+        const x = producer.position.x + NODE_WIDTH() + 18;
+        value.position = { x, y: portY - VALUE_HEIGHT() / 2 };
         const key = `${Math.round(x)}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push({ value, portY });
@@ -396,9 +396,9 @@ function placeValues(graph: FlowGraph, orientation: FlowOrientation): void {
       continue;
     }
     const index = first.node.inputs.findIndex((port) => port.id === first.port);
-    const portY = first.node.position.y + NODE_HEADER + Math.max(0, index) * NODE_ROW + NODE_ROW / 2;
-    const gx = first.node.position.x - VALUE_WIDTH - VALUE_GAP;
-    value.position = { x: gx, y: portY - VALUE_HEIGHT / 2 };
+    const portY = first.node.position.y + NODE_HEADER() + Math.max(0, index) * NODE_ROW() + NODE_ROW() / 2;
+    const gx = first.node.position.x - VALUE_WIDTH() - VALUE_GAP;
+    value.position = { x: gx, y: portY - VALUE_HEIGHT() / 2 };
     const key = `${Math.round(gx)}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push({ value, portY });
@@ -408,7 +408,7 @@ function placeValues(graph: FlowGraph, orientation: FlowOrientation): void {
     group.sort((a, b) => a.portY - b.portY || a.value.id.localeCompare(b.value.id));
     const ys = spread(group.map((entry) => entry.portY), PILL_GAP);
     group.forEach((entry, index) => {
-      entry.value.position.y = ys[index] - VALUE_HEIGHT / 2;
+      entry.value.position.y = ys[index] - VALUE_HEIGHT() / 2;
     });
   }
 
@@ -433,15 +433,15 @@ function centerIn(graph: FlowGraph, options: LayoutOptions): void {
   for (const n of graph.nodes) {
     minX = Math.min(minX, n.position.x);
     minY = Math.min(minY, n.position.y);
-    maxX = Math.max(maxX, n.position.x + NODE_WIDTH);
+    maxX = Math.max(maxX, n.position.x + NODE_WIDTH());
     maxY = Math.max(maxY, n.position.y + nodeHeight(n));
   }
   for (const v of graph.values) {
     if (v.hidden) continue;
     minX = Math.min(minX, v.position.x);
     minY = Math.min(minY, v.position.y);
-    maxX = Math.max(maxX, v.position.x + VALUE_WIDTH);
-    maxY = Math.max(maxY, v.position.y + VALUE_HEIGHT);
+    maxX = Math.max(maxX, v.position.x + VALUE_WIDTH());
+    maxY = Math.max(maxY, v.position.y + VALUE_HEIGHT());
   }
   if (!Number.isFinite(minX)) return;
   const width = maxX - minX;
@@ -484,15 +484,15 @@ export function centerOf(graph: FlowGraph): Point {
   for (const n of graph.nodes) {
     minX = Math.min(minX, n.position.x);
     minY = Math.min(minY, n.position.y);
-    maxX = Math.max(maxX, n.position.x + NODE_WIDTH);
+    maxX = Math.max(maxX, n.position.x + NODE_WIDTH());
     maxY = Math.max(maxY, n.position.y + nodeHeight(n));
   }
   for (const v of graph.values) {
     if (v.hidden) continue;
     minX = Math.min(minX, v.position.x);
     minY = Math.min(minY, v.position.y);
-    maxX = Math.max(maxX, v.position.x + VALUE_WIDTH);
-    maxY = Math.max(maxY, v.position.y + VALUE_HEIGHT);
+    maxX = Math.max(maxX, v.position.x + VALUE_WIDTH());
+    maxY = Math.max(maxY, v.position.y + VALUE_HEIGHT());
   }
   if (!Number.isFinite(minX)) return { x: 0, y: 0 };
   return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };

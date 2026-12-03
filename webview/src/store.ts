@@ -1,4 +1,4 @@
-import { collectWarnings, foldSourceValues, syncSignature } from '../../src/core/graph';
+import { collectWarnings, foldSourceValues, setFontScale, syncSignature } from '../../src/core/graph';
 import { demoGraph, demoMethods } from '../../src/core/sample';
 import { enrichGraph } from '../../src/core/enrich';
 import { layoutGraph } from '../../src/core/layout';
@@ -62,6 +62,12 @@ export interface AppState {
   layoutSignal: number;
   orientation: FlowOrientation;
   orientationMode: 'auto' | 'manual';
+  /**
+   * Canvas font scale (0.6–1.6). Node text and boxes grow together while
+   * layout gaps stay fixed, so raising it makes fonts bigger relative to the
+   * graph. Persisted across sessions; geometry follows via setFontScale.
+   */
+  fontScale: number;
   /** Show the graph folded into semantic merge blocks (view only). */
   merged: boolean;
   demo: boolean;
@@ -72,6 +78,33 @@ export interface AppState {
   cursorLine?: number;
   lastHistoryKey?: string;
   lastHistoryAt: number;
+}
+
+const FONT_SCALE_MIN = 0.6;
+const FONT_SCALE_MAX = 1.6;
+const FONT_SCALE_KEY = 'flowcode.fontScale';
+
+function readFontScale(): number {
+  try {
+    const stored = typeof localStorage === 'undefined' ? null : localStorage.getItem(FONT_SCALE_KEY);
+    const value = stored ? Number(stored) : NaN;
+    if (Number.isFinite(value)) return Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, value));
+  } catch {
+    // storage unavailable (private mode) — fall back to default
+  }
+  return 1;
+}
+
+function writeFontScale(scale: number): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(FONT_SCALE_KEY, String(scale));
+  } catch {
+    // ignore
+  }
+}
+
+export function clampFontScale(scale: number): number {
+  return Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, Math.round(scale * 10) / 10));
 }
 
 export function initialState(): AppState {
@@ -105,6 +138,7 @@ export function initialState(): AppState {
     layoutSignal: 0,
     orientation: 'vertical',
     orientationMode: 'manual',
+    fontScale: readFontScale(),
     merged: false,
     demo: false,
     applyOpen: false,
@@ -158,6 +192,7 @@ export type Action =
   | { type: 'dirty'; dirty: boolean }
   | { type: 'fit' }
   | { type: 'reflow'; width: number; height: number; orientation: FlowOrientation }
+  | { type: 'fontScale'; scale: number }
   | { type: 'orientation'; orientation: FlowOrientation; mode: 'auto' | 'manual' }
   | { type: 'merged'; merged: boolean }
   | { type: 'applyOpen'; open: boolean }
@@ -198,6 +233,7 @@ function withHistory(state: AppState, next: FlowGraph, historyKey?: string): Pic
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'loadGraph':
+      setFontScale(state.fontScale);
       return {
         ...state,
         graph: action.graph,
@@ -228,6 +264,7 @@ export function reducer(state: AppState, action: Action): AppState {
         libraryTab: 'file',
       };
     case 'loadDemo': {
+      setFontScale(state.fontScale);
       const methods = demoMethods();
       const graph = enrichGraph(demoGraph(), methods);
       return {
@@ -347,12 +384,26 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, fitSignal: state.fitSignal + 1 };
     case 'reflow': {
       if (!state.graph) return state;
+      setFontScale(state.fontScale);
       const graph = structuredClone(state.graph);
       layoutGraph(graph, { width: action.width, height: action.height, orientation: action.orientation });
       return {
         ...state,
         graph,
         orientation: action.orientation,
+        fitSignal: state.fitSignal + 1,
+      };
+    }
+    case 'fontScale': {
+      const scale = clampFontScale(action.scale);
+      if (scale === state.fontScale) return state;
+      setFontScale(scale);
+      writeFontScale(scale);
+      // geometry derives from the module-level scale; reflow + fit re-apply it
+      return {
+        ...state,
+        fontScale: scale,
+        layoutSignal: state.layoutSignal + 1,
         fitSignal: state.fitSignal + 1,
       };
     }

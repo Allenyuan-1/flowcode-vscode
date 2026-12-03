@@ -152,15 +152,15 @@ function layoutBlocks(graph: FlowGraph, segments: Segment[]): void {
   let y = 0;
   for (const level of levels) {
     const row = layers.get(level)!.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    const perRow = Math.max(1, Math.floor((MAX_ROW_WIDTH + ROW_GAP) / (NODE_WIDTH + ROW_GAP)));
+    const perRow = Math.max(1, Math.floor((MAX_ROW_WIDTH + ROW_GAP) / (NODE_WIDTH() + ROW_GAP)));
     for (let i = 0; i < row.length; i += perRow) {
       const chunk = row.slice(i, i + perRow);
       const height = Math.max(...chunk.map((node) => nodeHeight(node)));
-      const width = chunk.length * NODE_WIDTH + (chunk.length - 1) * ROW_GAP;
+      const width = chunk.length * NODE_WIDTH() + (chunk.length - 1) * ROW_GAP;
       let x = -width / 2;
       for (const node of chunk) {
         node.position = { x, y: y + (height - nodeHeight(node)) / 2 };
-        x += NODE_WIDTH + ROW_GAP;
+        x += NODE_WIDTH() + ROW_GAP;
       }
       y += height + (i + perRow >= row.length ? LAYER_GAP : ROW_GAP);
     }

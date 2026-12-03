@@ -1083,22 +1083,22 @@ body.vscode-light .node {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  height: 66px;
-  padding: 12px 11px 8px;
+  height: calc(66px * var(--fc-font-scale, 1));
+  padding: calc(12px * var(--fc-font-scale, 1)) 11px calc(8px * var(--fc-font-scale, 1));
   border-bottom: 1px solid var(--fc-border);
 }
 
 .node-glyph {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: calc(28px * var(--fc-font-scale, 1));
+  height: calc(28px * var(--fc-font-scale, 1));
   flex: 0 0 auto;
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-family: var(--fc-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--fc-font-scale, 1));
   font-weight: 720;
   line-height: 1;
 }
@@ -1118,7 +1118,7 @@ body.vscode-light .node {
 
 .node-name {
   font-family: var(--fc-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--fc-font-scale, 1));
   font-weight: 650;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -1130,7 +1130,7 @@ body.vscode-light .node {
   flex: 0 0 auto;
   padding: 1px 4px;
   border-radius: 3px;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--fc-font-scale, 1));
   line-height: 1.2;
   color: var(--fc-dim);
   background: color-mix(in srgb, var(--fc-panel-3) 80%, transparent);
@@ -1146,7 +1146,7 @@ body.vscode-light .node {
   padding: 1px 4px;
   border-radius: 3px;
   font-family: var(--fc-mono);
-  font-size: 8px;
+  font-size: calc(8px * var(--fc-font-scale, 1));
   line-height: 1.2;
   color: var(--fc-cyan);
   background: color-mix(in srgb, var(--fc-cyan) 11%, transparent);
@@ -1154,7 +1154,7 @@ body.vscode-light .node {
 
 .node-effect {
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--fc-font-scale, 1));
   line-height: 1.35;
   color: var(--fc-muted);
   display: -webkit-box;
@@ -1200,7 +1200,7 @@ body.vscode-light .node {
 }
 
 .node-body {
-  padding: 6px 10px 8px;
+  padding: calc(6px * var(--fc-font-scale, 1)) 10px calc(8px * var(--fc-font-scale, 1));
 }
 
 .node-row {
@@ -1235,7 +1235,7 @@ body.vscode-light .node {
 
 .row-name {
   font-family: var(--fc-mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--fc-font-scale, 1));
   color: var(--fc-text);
   white-space: nowrap;
   overflow: hidden;
@@ -1244,7 +1244,7 @@ body.vscode-light .node {
 
 .row-type {
   font-family: var(--fc-mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--fc-font-scale, 1));
   opacity: 0.72;
   white-space: nowrap;
 }
@@ -1255,7 +1255,7 @@ body.vscode-light .node {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--fc-mono);
-  font-size: 8px;
+  font-size: calc(8px * var(--fc-font-scale, 1));
   color: var(--fc-amber);
   opacity: 0.8;
 }
@@ -1265,7 +1265,7 @@ body.vscode-light .node {
   margin-left: auto;
   padding-right: 3px;
   white-space: nowrap;
-  font-size: 8px;
+  font-size: calc(8px * var(--fc-font-scale, 1));
   font-weight: 600;
   color: var(--fc-red, #e55f4e);
   opacity: 0.9;
@@ -1405,9 +1405,9 @@ body.vscode-light .node {
 /* ------------------------------------------------------------- value nodes */
 .value-node {
   position: absolute;
-  width: 112px;
-  height: 46px;
-  padding: 6px 9px 5px;
+  width: calc(112px * var(--fc-font-scale, 1));
+  height: calc(46px * var(--fc-font-scale, 1));
+  padding: calc(6px * var(--fc-font-scale, 1)) 9px calc(5px * var(--fc-font-scale, 1));
   border: 1px solid var(--fc-border);
   border-radius: 9px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--fc-panel-2) 92%, #fff 8%), var(--fc-panel-2));
@@ -1450,7 +1450,7 @@ body.vscode-light .node {
   padding: 1px 4px;
   border-radius: 3px;
   font-family: var(--fc-mono);
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--fc-font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--fc-dim);
@@ -1481,7 +1481,7 @@ body.vscode-light .node {
   flex: 1;
   min-width: 0;
   font-family: var(--fc-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--fc-font-scale, 1));
   color: var(--fc-text);
   white-space: nowrap;
   overflow: hidden;
@@ -1514,7 +1514,7 @@ body.vscode-light .node {
 .value-type {
   margin-top: 3px;
   font-family: var(--fc-mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--fc-font-scale, 1));
   opacity: 0.8;
   display: flex;
   align-items: center;
@@ -1524,7 +1524,7 @@ body.vscode-light .node {
 .value-open {
   color: var(--fc-amber);
   font-family: var(--fc-sans);
-  font-size: 8px;
+  font-size: calc(8px * var(--fc-font-scale, 1));
   opacity: 0.8;
 }
 
@@ -3832,6 +3832,39 @@ body.vscode-light .error-banner.is-syntax {
 .orientation-toggle button:hover { color: var(--fc-text); }
 .orientation-toggle button.is-active { color: var(--fc-accent); background: color-mix(in srgb, var(--fc-accent) 13%, transparent); }
 
+/* canvas font scale */
+.font-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--fc-border);
+  border-radius: 7px;
+  background: var(--fc-panel-2);
+}
+.font-toggle button {
+  height: 22px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fc-dim);
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1;
+}
+.font-toggle button:hover:not(:disabled) { color: var(--fc-text); background: var(--fc-panel-3); }
+.font-toggle button:disabled { opacity: 0.4; }
+.font-toggle .font-value {
+  min-width: 32px;
+  text-align: center;
+  font-size: 8px;
+  color: var(--fc-muted);
+  cursor: default;
+}
+
 /* merged view toggle */
 .merge-toggle {
   height: 28px;
@@ -4185,13 +4218,13 @@ body.vscode-light .error-banner.is-syntax {
 
 .node-stage {
   flex: none;
-  font-size: 10px;
+  font-size: calc(10px * var(--fc-font-scale, 1));
   color: var(--fc-green, #3ddc97);
   font-family: inherit;
   margin-right: 2px;
 }
 .edge-label {
-  font-size: 9px;
+  font-size: calc(9px * var(--fc-font-scale, 1));
   font-family: var(--fc-mono, Consolas, monospace);
   paint-order: stroke;
   stroke: var(--fc-canvas, #0b0e14);

@@ -17,6 +17,7 @@ interface Props {
   viewMode: ViewMode;
   orientation: FlowOrientation;
   orientationMode: 'auto' | 'manual';
+  fontScale: number;
   merged: boolean;
   canMerge: boolean;
   dirty: boolean;
@@ -30,6 +31,7 @@ interface Props {
   onCell: (cell: number) => void;
   onViewMode: (mode: ViewMode) => void;
   onOrientation: (mode: 'auto' | 'horizontal' | 'vertical') => void;
+  onFontScale: (delta: number) => void;
   onMerged: (merged: boolean) => void;
   onRefresh: () => void;
   onUndo: () => void;
@@ -138,6 +140,25 @@ export function TopBar(props: Props) {
           >
             {props.merged ? '按功能合并' : '结构'}
           </button>
+        )}
+        {!filesMode && (
+          <div className="font-toggle" role="group" aria-label="字体大小">
+            <button
+              className="font-minus"
+              onClick={() => props.onFontScale(-0.1)}
+              disabled={props.fontScale <= 0.6}
+              title="减小节点字体"
+            >A−</button>
+            <span className="font-value" title={`节点字体大小：${Math.round(props.fontScale * 100)}%（图太大看不清时调大）`}>
+              {Math.round(props.fontScale * 100)}%
+            </span>
+            <button
+              className="font-plus"
+              onClick={() => props.onFontScale(0.1)}
+              disabled={props.fontScale >= 1.6}
+              title="增大节点字体"
+            >A+</button>
+          </div>
         )}
         <div className={`sync-pill ${props.dirty ? 'is-dirty' : 'is-clean'}`} title={props.dirty ? '流程图有未写回代码的修改' : '流程图与代码一致'}>
           <span className="sync-dot" />

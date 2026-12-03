@@ -70,6 +70,8 @@ interface Props {
   layoutSignal: number;
   orientation: FlowOrientation;
   orientationMode: 'auto' | 'manual';
+  /** Canvas font scale: node/value text and boxes grow together (0.6–1.6). */
+  fontScale: number;
   syncing: boolean;
   apiRef: React.MutableRefObject<CanvasApi | null>;
   onViewport: (viewport: Viewport) => void;
@@ -145,7 +147,7 @@ export function FlowCanvas(props: Props) {
       return graphRef.current.nodes.find(
         (node) =>
           point.x >= node.position.x &&
-          point.x <= node.position.x + NODE_WIDTH &&
+          point.x <= node.position.x + NODE_WIDTH() &&
           point.y >= node.position.y &&
           point.y <= node.position.y + nodeHeight(node),
       );
@@ -172,7 +174,7 @@ export function FlowCanvas(props: Props) {
       const card = graph.nodes.find(
         (node) =>
           point.x >= node.position.x &&
-          point.x <= node.position.x + NODE_WIDTH &&
+          point.x <= node.position.x + NODE_WIDTH() &&
           point.y >= node.position.y &&
           point.y <= node.position.y + nodeHeight(node),
       );
@@ -188,9 +190,9 @@ export function FlowCanvas(props: Props) {
       const pill = graph.values.find(
         (value) =>
           point.x >= value.position.x &&
-          point.x <= value.position.x + VALUE_WIDTH &&
+          point.x <= value.position.x + VALUE_WIDTH() &&
           point.y >= value.position.y &&
-          point.y <= value.position.y + VALUE_HEIGHT,
+          point.y <= value.position.y + VALUE_HEIGHT(),
       );
       if (pill && want === 'out' && pill.kind !== 'output') {
         return { node: pill.id, port: `${pill.id}:out` };
@@ -444,7 +446,7 @@ export function FlowCanvas(props: Props) {
           name,
           type: sourcePort.type,
           annotation: sourcePort.annotation,
-          position: { x: point.x - VALUE_WIDTH / 2, y: point.y - VALUE_HEIGHT / 2 },
+          position: { x: point.x - VALUE_WIDTH() / 2, y: point.y - VALUE_HEIGHT() / 2 },
           id: uid('v'),
         });
         props.onMutate((draft) => {
@@ -462,7 +464,7 @@ export function FlowCanvas(props: Props) {
         kind: 'input',
         name,
         type: current.type,
-        position: { x: point.x - VALUE_WIDTH / 2, y: point.y - VALUE_HEIGHT / 2 },
+        position: { x: point.x - VALUE_WIDTH() / 2, y: point.y - VALUE_HEIGHT() / 2 },
         id: uid('v'),
       });
       props.onMutate((draft) => {
@@ -645,8 +647,8 @@ export function FlowCanvas(props: Props) {
                 if (host && pill) {
                   const index = host.inputs.findIndex((p) => p.id === target.port);
                   pill.position = {
-                    x: host.position.x - VALUE_WIDTH - VALUE_GAP,
-                    y: host.position.y + NODE_HEADER + Math.max(0, index) * NODE_ROW + NODE_ROW / 2 - VALUE_HEIGHT / 2,
+                    x: host.position.x - VALUE_WIDTH() - VALUE_GAP,
+                    y: host.position.y + NODE_HEADER() + Math.max(0, index) * NODE_ROW() + NODE_ROW() / 2 - VALUE_HEIGHT() / 2,
                   };
                 }
               }, { history: false });
@@ -726,7 +728,10 @@ export function FlowCanvas(props: Props) {
     >
       <div
         className="canvas-world"
-        style={{ transform: `translate(${props.viewport.x}px, ${props.viewport.y}px) scale(${props.viewport.zoom})` }}
+        style={{
+          transform: `translate(${props.viewport.x}px, ${props.viewport.y}px) scale(${props.viewport.zoom})`,
+          ['--fc-font-scale' as string]: props.fontScale,
+        }}
       >
         <Edges
           graph={props.graph}

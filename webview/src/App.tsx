@@ -53,7 +53,8 @@ export default function App() {
   const mergedView = Boolean(state.merged && canCollapse(state.graph));
   const canvasGraph = useMemo(
     () => (mergedView && state.graph ? collapseGraph(state.graph) : state.graph),
-    [mergedView, state.graph],
+    // fontScale feeds module-level geometry, so block layout must be rebuilt
+    [mergedView, state.graph, state.fontScale],
   );
   const fileGraph = useMemo(
     () => (state.fileGraph ? layoutFileGraph(structuredClone(state.fileGraph)) : null),
@@ -288,10 +289,10 @@ export default function App() {
     if (current.graph) {
       const center = canvasApi.current?.center() ?? { x: 380, y: 260 };
       const node = createMethodNode(spec, {
-        x: center.x - NODE_WIDTH / 2,
-        y: center.y - NODE_HEADER / 2,
+        x: center.x - NODE_WIDTH() / 2,
+        y: center.y - NODE_HEADER() / 2,
       });
-      node.position = findFreeSpot(current.graph, node.position, NODE_WIDTH, nodeHeight(node));
+      node.position = findFreeSpot(current.graph, node.position, NODE_WIDTH(), nodeHeight(node));
       dispatch({
         type: 'mutate',
         mutate: (graph) => {
@@ -317,10 +318,10 @@ export default function App() {
       }
       const center = point ?? canvasApi.current?.center() ?? { x: 320, y: 240 };
       const node = createMethodNode(method, {
-        x: center.x - NODE_WIDTH / 2,
-        y: center.y - NODE_HEADER / 2,
+        x: center.x - NODE_WIDTH() / 2,
+        y: center.y - NODE_HEADER() / 2,
       });
-      node.position = findFreeSpot(current.graph, node.position, NODE_WIDTH, nodeHeight(node));
+      node.position = findFreeSpot(current.graph, node.position, NODE_WIDTH(), nodeHeight(node));
       dispatch({
         type: 'mutate',
         mutate: (graph) => {
@@ -341,7 +342,7 @@ export default function App() {
     const source = graph?.nodes.find((node) => node.id === id);
     if (!graph || !source) return;
     const clone = cloneMethodNode(source, uid('n'));
-    clone.position = findFreeSpot(graph, clone.position, NODE_WIDTH, nodeHeight(clone));
+    clone.position = findFreeSpot(graph, clone.position, NODE_WIDTH(), nodeHeight(clone));
     dispatch({
       type: 'mutate',
       mutate: (draft) => {
@@ -691,6 +692,7 @@ export default function App() {
         viewMode={state.viewMode}
         orientation={state.orientation}
         orientationMode={state.orientationMode}
+        fontScale={state.fontScale}
         merged={merged}
         canMerge={canCollapse(graph)}
         dirty={state.dirty}
@@ -704,6 +706,7 @@ export default function App() {
         onCell={changeCell}
         onViewMode={changeViewMode}
         onOrientation={setOrientation}
+        onFontScale={(delta) => dispatch({ type: 'fontScale', scale: state.fontScale + delta })}
         onMerged={(value) => dispatch({ type: 'merged', merged: value })}
         onRefresh={refresh}
         onUndo={() => dispatch({ type: 'undo' })}
@@ -780,6 +783,7 @@ export default function App() {
                 layoutSignal={state.layoutSignal}
                 orientation={state.orientation}
                 orientationMode={state.orientationMode}
+                fontScale={state.fontScale}
                 syncing={state.syncing}
                 apiRef={canvasApi}
                 onViewport={(viewport) => dispatch({ type: 'viewport', viewport })}
@@ -797,11 +801,20 @@ export default function App() {
                 onAddSample={addSample}
                 onRefresh={refresh}
               />
-              {!merged && state.viewport.zoom < 0.1 && graph && graph.nodes.length > 40 && canCollapse(graph) && (
+              {!merged && state.viewport.zoom > 0 && graph && graph.nodes.length > 40 && canCollapse(graph) &&
+                13 * state.fontScale * state.viewport.zoom < 9 && (
                 <div className="canvas-suggest">
                   <span>
-                    {graph.nodes.length} 个节点 · 缩放到 {Math.round(state.viewport.zoom * 100)}% 已看不清单个方法
+                    {graph.nodes.length} 个节点 · 缩放到 {Math.round(state.viewport.zoom * 100)}% 字体已小于可读大小
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'fontScale', scale: state.fontScale + 0.2 })}
+                    disabled={state.fontScale >= 1.6}
+                    title="节点文字和模块一起变大，再自动适应窗口"
+                  >
+                    调大字体
+                  </button>
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'merged', merged: true })}

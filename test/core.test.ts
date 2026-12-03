@@ -6,6 +6,7 @@ import { generatePython } from '../src/core/generate';
 import { hydrateGraph } from '../src/core/enrich';
 import {
   connect, connectionError, createMethodNode, createValueNode, findFreeSpot, graphBounds, nodeHeight, NODE_WIDTH, portPosition, removeNodes,
+  setFontScale,
 } from '../src/core/graph';
 import { layoutGraph } from '../src/core/layout';
 import { appendModule, collapseGraph, pruneSegments, replaceBlockMembers } from '../src/core/merge';
@@ -258,7 +259,7 @@ describe('layout and placement', () => {
     expect(input.y).toBeCloseTo(add.position.y);
     expect(output.y).toBeCloseTo(add.position.y + nodeHeight(add));
     expect(input.x).toBeGreaterThan(add.position.x);
-    expect(input.x).toBeLessThan(add.position.x + NODE_WIDTH);
+    expect(input.x).toBeLessThan(add.position.x + NODE_WIDTH());
   });
 
   it('keeps parallel methods on the same row in vertical mode', () => {
@@ -348,13 +349,53 @@ describe('layout and placement', () => {
     expect(ys.size).toBe(1);
     const xs = producers.map((node) => node.position.x).sort((a, b) => a - b);
     for (let i = 1; i < xs.length; i += 1) {
-      expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(NODE_WIDTH);
+      expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(NODE_WIDTH());
     }
     // the consumer sits on the row below
     expect(sink.position.y).toBeGreaterThan(producers[0].position.y);
     // the wide row may overflow the window; fit (zoom floor 0.05) is what
     // brings it into view
     expect(Math.max(...xs)).toBeGreaterThan(width - 200);
+  });
+
+  it('scales node geometry with the font scale while gaps stay fixed', () => {
+    setFontScale(1.5);
+    try {
+      const spec = (name: string): MethodSpec => ({
+        id: name,
+        name,
+        kind: 'function',
+        category: 'test',
+        signature: `${name}(a, b)`,
+        effect: name,
+        params: [{ name: 'a', type: 'number' }, { name: 'b', type: 'number' }],
+        returns: [{ name: 'c', type: 'number' }],
+        origin: 'user',
+      });
+      const a = createMethodNode(spec('a'), { x: 0, y: 0 }, 'a');
+      const b = createMethodNode(spec('b'), { x: 0, y: 0 }, 'b');
+      const graph: FlowGraph = {
+        version: 1,
+        id: 'font-scale',
+        name: 'main',
+        language: 'python',
+        entryKind: 'module',
+        params: [],
+        returns: [],
+        nodes: [a, b],
+        values: [],
+        edges: [],
+        warnings: [],
+      };
+      layoutGraph(graph, { orientation: 'vertical', width: 1000, height: 1400 });
+      expect(NODE_WIDTH()).toBeCloseTo(345);
+      expect(nodeHeight(a)).toBeCloseTo((66 + 2 * 27 + 14) * 1.5);
+      // boxes scale, the row gap does not: neighbours sit scaled-width apart
+      expect(b.position.x - a.position.x).toBeCloseTo(NODE_WIDTH() + 44);
+      expect(graphBounds(graph).width).toBeCloseTo(2 * NODE_WIDTH() + 44);
+    } finally {
+      setFontScale(1);
+    }
   });
 
   it('keeps orphan values clear of nodes across vertical reflows', () => {
@@ -375,7 +416,7 @@ describe('layout and placement', () => {
       layoutGraph(graph, { orientation: 'vertical', width, height });
       for (const value of [lit, comp]) {
         for (const node of graph.nodes) {
-          const overlapX = Math.min(value.position.x + 120, node.position.x + NODE_WIDTH) - Math.max(value.position.x, node.position.x);
+          const overlapX = Math.min(value.position.x + 120, node.position.x + NODE_WIDTH()) - Math.max(value.position.x, node.position.x);
           const overlapY = Math.min(value.position.y + 46, node.position.y + nodeHeight(node)) - Math.max(value.position.y, node.position.y);
           expect(overlapX <= 4 || overlapY <= 4).toBe(true);
         }
@@ -455,9 +496,9 @@ describe('layout and placement', () => {
     layoutGraph(graph, { orientation: 'horizontal', width: 1400, height: 900 });
     expect(add.position.x).toBe(menos.position.x);
     expect(xiangjia.position.x).toBeGreaterThan(add.position.x);
-    expect(a.position.x).toBeGreaterThan(add.position.x + NODE_WIDTH);
-    expect(b.position.x).toBeGreaterThan(menos.position.x + NODE_WIDTH);
-    expect(c.position.x).toBeGreaterThan(xiangjia.position.x + NODE_WIDTH);
+    expect(a.position.x).toBeGreaterThan(add.position.x + NODE_WIDTH());
+    expect(b.position.x).toBeGreaterThan(menos.position.x + NODE_WIDTH());
+    expect(c.position.x).toBeGreaterThan(xiangjia.position.x + NODE_WIDTH());
   });
 });
 
