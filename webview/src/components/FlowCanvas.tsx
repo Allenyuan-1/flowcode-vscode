@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FlowGraph, Endpoint, Point, PortType } from '../../../src/core/types';
 import {
-  LEVEL_FONT_SCALE, NODE_HEADER, NODE_ROW, NODE_WIDTH, VALUE_GAP, VALUE_WIDTH, VALUE_HEIGHT, cloneMethodNode, connect,
-  connectionError, createValueNode, graphBounds, nodeHeight, portPosition, pruneValues, uid,
+  LEVEL_FONT_SCALE, NODE_ROW, NODE_WIDTH, VALUE_GAP, VALUE_WIDTH, VALUE_HEIGHT, cloneMethodNode, connect,
+  connectionError, createValueNode, graphBounds, headHeightOf, nodeHeight, portPosition, pruneValues, uid,
 } from '../../../src/core/graph';
 import type { DetailLevel } from '../../../src/core/graph';
 import type { FlowOrientation } from '../../../src/core/layout';
@@ -689,7 +689,7 @@ export function FlowCanvas(props: Props) {
                   const index = host.inputs.findIndex((p) => p.id === target.port);
                   pill.position = {
                     x: host.position.x - VALUE_WIDTH() - VALUE_GAP,
-                    y: host.position.y + NODE_HEADER() + Math.max(0, index) * NODE_ROW() + NODE_ROW() / 2 - VALUE_HEIGHT() / 2,
+                    y: host.position.y + headHeightOf(host) + Math.max(0, index) * NODE_ROW() + NODE_ROW() / 2 - VALUE_HEIGHT() / 2,
                   };
                 }
               }, { history: false });

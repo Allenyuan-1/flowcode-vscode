@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BUILTIN_METHODS } from '../../src/core/registry';
 import {
-  autoWire, cloneMethodNode, createMethodNode, createValueNode, findFreeSpot, graphBounds, LEVEL_FONT_SCALE, NODE_HEADER, NODE_WIDTH,
+  autoWire, cloneMethodNode, createMethodNode, createValueNode, findFreeSpot, graphBounds, headHeightOf, LEVEL_FONT_SCALE, NODE_WIDTH,
   nodeHeight, removeEdge, removeNodes, uid,
 } from '../../src/core/graph';
 import { generatePython } from '../../src/core/generate';
@@ -355,10 +355,11 @@ export default function App() {
     dispatch({ type: 'addUserMethod', method: spec });
     if (current.graph) {
       const center = canvasApi.current?.center() ?? { x: 380, y: 260 };
-      const node = createMethodNode(spec, {
+      const node = createMethodNode(spec, { x: 0, y: 0 });
+      node.position = {
         x: center.x - NODE_WIDTH() / 2,
-        y: center.y - NODE_HEADER() / 2,
-      });
+        y: center.y - headHeightOf(node) / 2,
+      };
       node.position = findFreeSpot(current.graph, node.position, NODE_WIDTH(), nodeHeight(node));
       dispatch({
         type: 'mutate',
@@ -384,10 +385,11 @@ export default function App() {
         return;
       }
       const center = point ?? canvasApi.current?.center() ?? { x: 320, y: 240 };
-      const node = createMethodNode(method, {
+      const node = createMethodNode(method, { x: 0, y: 0 });
+      node.position = {
         x: center.x - NODE_WIDTH() / 2,
-        y: center.y - NODE_HEADER() / 2,
-      });
+        y: center.y - headHeightOf(node) / 2,
+      };
       node.position = findFreeSpot(current.graph, node.position, NODE_WIDTH(), nodeHeight(node));
       dispatch({
         type: 'mutate',

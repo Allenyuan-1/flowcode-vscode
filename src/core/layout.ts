@@ -1,10 +1,10 @@
 import {
-  NODE_HEADER,
   NODE_ROW,
   NODE_WIDTH,
   VALUE_GAP,
   VALUE_HEIGHT,
   VALUE_WIDTH,
+  headHeightOf,
   nodeHeight,
   portPosition,
   valuesVisible,
@@ -397,7 +397,7 @@ function placeValues(graph: FlowGraph, orientation: FlowOrientation): void {
       continue;
     }
     const index = first.node.inputs.findIndex((port) => port.id === first.port);
-    const portY = first.node.position.y + NODE_HEADER() + Math.max(0, index) * NODE_ROW() + NODE_ROW() / 2;
+    const portY = first.node.position.y + headHeightOf(first.node) + Math.max(0, index) * NODE_ROW() + NODE_ROW() / 2;
     const gx = first.node.position.x - VALUE_WIDTH() - VALUE_GAP;
     value.position = { x: gx, y: portY - VALUE_HEIGHT() / 2 };
     const key = `${Math.round(gx)}`;

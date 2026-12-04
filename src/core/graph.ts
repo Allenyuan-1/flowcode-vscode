@@ -36,10 +36,10 @@ export const LEVEL_FONT_SCALE: Record<DetailLevel, number> = {
   minimal: 2.3,
 };
 
-const LEVEL_GEOM: Record<DetailLevel, { width: number; header: number; row: number; pad: number }> = {
-  full: { width: 250, header: 74, row: 27, pad: 14 },
-  compact: { width: 210, header: 56, row: 0, pad: 10 },
-  minimal: { width: 190, header: 60, row: 0, pad: 8 },
+const LEVEL_GEOM: Record<DetailLevel, { width: number; row: number; pad: number }> = {
+  full: { width: 250, row: 27, pad: 14 },
+  compact: { width: 210, row: 0, pad: 10 },
+  minimal: { width: 190, row: 0, pad: 8 },
 };
 
 function geom(): (typeof LEVEL_GEOM)['full'] {
@@ -47,7 +47,6 @@ function geom(): (typeof LEVEL_GEOM)['full'] {
 }
 
 export const NODE_WIDTH = (): number => geom().width;
-export const NODE_HEADER = (): number => geom().header;
 export const NODE_ROW = (): number => geom().row;
 export const NODE_PAD_BOTTOM = (): number => geom().pad;
 export const VALUE_WIDTH = (): number => 128;
@@ -55,6 +54,35 @@ export const VALUE_HEIGHT = (): number => 46;
 /** 紧凑/极简层级隐藏变量胶囊，胶囊不占布局边界。 */
 export function valuesVisible(): boolean {
   return detailLevel === 'full';
+}
+
+/** 估算一段文本折行后的行数：CJK 全宽 ≈ 字号，ASCII ≈ 0.6 字号。 */
+function textLines(text: string, fontSize: number, available: number): number {
+  let width = 0;
+  let lines = 1;
+  for (const ch of text) {
+    const charWidth = ch.charCodeAt(0) > 255 ? fontSize : fontSize * 0.6;
+    if (width > 0 && width + charWidth > available) {
+      lines += 1;
+      width = charWidth;
+    } else {
+      width += charWidth;
+    }
+  }
+  return lines;
+}
+
+/**
+ * 头部高度随内容增长：块名（简介）与语义行完整显示，不限行数。
+ * full 层级语义行也占高；compact/minimal 只有标题。
+ */
+export function headHeightOf(node: MethodNode): number {
+  const scale = LEVEL_FONT_SCALE[detailLevel];
+  const available = Math.max(60, NODE_WIDTH() - 59);
+  const titleLines = textLines(node.name || '—', 14 * scale, available);
+  const effectLines = detailLevel === 'full' && node.effect ? textLines(node.effect, 12 * scale, available) : 0;
+  const height = 20 * scale + titleLines * 17 * scale + (effectLines ? 4 * scale + effectLines * 16.2 * scale : 0);
+  return Math.round(height);
 }
 /**
  * Horizontal distance between a value pill's right edge and the method node it
@@ -71,7 +99,7 @@ export function uid(prefix = 'id'): string {
 
 export function nodeHeight(node: MethodNode): number {
   const rows = NODE_ROW() ? Math.max(1, Math.max(node.inputs.length, node.outputs.length)) * NODE_ROW() : 0;
-  return NODE_HEADER() + rows + NODE_PAD_BOTTOM();
+  return headHeightOf(node) + rows + NODE_PAD_BOTTOM();
 }
 
 export function nodeSize(node: MethodNode): { width: number; height: number } {
@@ -200,13 +228,13 @@ export function portPosition(
     const idx = node.inputs.findIndex((p) => p.id === endpoint.port);
     return {
       x: node.position.x,
-      y: node.position.y + NODE_HEADER() + Math.max(0, idx) * NODE_ROW() + NODE_ROW() / 2,
+      y: node.position.y + headHeightOf(node) + Math.max(0, idx) * NODE_ROW() + NODE_ROW() / 2,
     };
   }
   const idx = node.outputs.findIndex((p) => p.id === endpoint.port);
   return {
     x: node.position.x + NODE_WIDTH(),
-    y: node.position.y + NODE_HEADER() + Math.max(0, idx) * NODE_ROW() + NODE_ROW() / 2,
+    y: node.position.y + headHeightOf(node) + Math.max(0, idx) * NODE_ROW() + NODE_ROW() / 2,
   };
 }
 

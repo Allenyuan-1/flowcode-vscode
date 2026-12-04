@@ -390,8 +390,8 @@ describe('layout and placement', () => {
       };
       layoutGraph(graph, { orientation: 'vertical', width: 1000, height: 1400 });
       expect(NODE_WIDTH()).toBeCloseTo(210);
-      // 参数行不再占高：头部 + 底部留白
-      expect(nodeHeight(a)).toBeCloseTo(56 + 10);
+      // 参数行不再占高：头部（随标题折行）+ 底部留白
+      expect(nodeHeight(a)).toBeCloseTo(Math.round(20 * 1.7 + 17 * 1.7) + 10);
       // 行距保持固定（44），不随层级缩放
       expect(b.position.x - a.position.x).toBeCloseTo(NODE_WIDTH() + 44);
       // 隐藏的变量胶囊不占边界
@@ -400,6 +400,43 @@ describe('layout and placement', () => {
     } finally {
       setDetailLevel('full');
     }
+  });
+
+  it('grows the node head so the full description always shows', () => {
+    const spec = (name: string, effect: string): MethodSpec => ({
+      id: name,
+      name,
+      kind: 'function',
+      category: 'test',
+      signature: `${name}(a)`,
+      effect,
+      params: [{ name: 'a', type: 'number' }],
+      returns: [{ name: 'c', type: 'number' }],
+      origin: 'user',
+    });
+    const short = createMethodNode(spec('short', 'a'), { x: 0, y: 0 }, 'short');
+    const long = createMethodNode(
+      spec('long', '把每个字段转换为合适的类型并做缺失值填充与归一化处理后再写入数据库表并按日期排序输出最终结果'),
+      { x: 0, y: 0 },
+      'long',
+    );
+    const graph: FlowGraph = {
+      version: 1,
+      id: 'head-grows',
+      name: 'main',
+      language: 'python',
+      entryKind: 'module',
+      params: [],
+      returns: [],
+      nodes: [short, long],
+      values: [],
+      edges: [],
+      warnings: [],
+    };
+    layoutGraph(graph, { orientation: 'vertical', width: 1000, height: 1400 });
+    // 长简介的节点更高（头部多行）；同行内矮节点垂直居中，不超出行底
+    expect(nodeHeight(long)).toBeGreaterThan(nodeHeight(short) + 16);
+    expect(short.position.y + nodeHeight(short)).toBeLessThanOrEqual(long.position.y + nodeHeight(long));
   });
 
   it('keeps orphan values clear of nodes across vertical reflows', () => {

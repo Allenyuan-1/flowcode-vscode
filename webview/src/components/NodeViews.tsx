@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { FlowGraph, MethodNode, Port, ValueNode } from '../../../src/core/types';
-import { nodeHeight, NODE_ROW, NODE_WIDTH } from '../../../src/core/graph';
+import { headHeightOf, nodeHeight, NODE_ROW, NODE_WIDTH } from '../../../src/core/graph';
 import { typeLabel, portColor } from '../../../src/core/types';
 import { ExternalLink, Trash } from '../icons';
 import { methodGlyph } from '../utils';
@@ -102,7 +102,7 @@ export function MethodNodeView({
         onSelect();
       }}
     >
-      <div className="node-head">
+      <div className="node-head" style={{ ['--head-h' as string]: `${headHeightOf(node)}px` }}>
         <span className="node-glyph" style={{ color }}>
           {isBlock ? '▦' : methodGlyph(methodLike)}
         </span>
