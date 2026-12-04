@@ -15,35 +15,47 @@ import type {
 } from './types';
 
 /**
- * Canvas font scale (webview-only config). All node/value geometry constants
- * below derive from it so text and boxes grow together; gaps between elements
- * deliberately stay fixed, so raising the scale makes fonts bigger relative
- * to the graph instead of just scaling the whole picture.
+ * 缩放自适应层级：缩小视图到一定地步时自动切层级——隐藏功能块解释与
+ * 变量接口（参数行/胶囊），放大标题字体，放大视图后还原。
+ * 几何尺寸随层级变化，布局间距保持不动。
  */
-let fontScale = 1;
-export function setFontScale(scale: number): void {
-  fontScale = scale;
+export type DetailLevel = 'full' | 'compact' | 'minimal';
+
+let detailLevel: DetailLevel = 'full';
+export function setDetailLevel(level: DetailLevel): void {
+  detailLevel = level;
 }
-export function getFontScale(): number {
-  return fontScale;
+export function getDetailLevel(): DetailLevel {
+  return detailLevel;
 }
 
-/** Wide enough for 14px Chinese block names without ellipsis. */
-const BASE_NODE_WIDTH = 250;
-/** Head room for the 14px title + up to two lines of 12px effect text. */
-const BASE_NODE_HEADER = 74;
-const BASE_NODE_ROW = 27;
-const BASE_NODE_PAD_BOTTOM = 14;
-/** Wider pill so 12px value names stay readable. */
-const BASE_VALUE_WIDTH = 128;
-const BASE_VALUE_HEIGHT = 46;
+/** 标题字体的屏上倍率（CSS 变量 --fc-font-scale 同源）。 */
+export const LEVEL_FONT_SCALE: Record<DetailLevel, number> = {
+  full: 1,
+  compact: 1.7,
+  minimal: 2.3,
+};
 
-export const NODE_WIDTH = (): number => BASE_NODE_WIDTH * fontScale;
-export const NODE_HEADER = (): number => BASE_NODE_HEADER * fontScale;
-export const NODE_ROW = (): number => BASE_NODE_ROW * fontScale;
-export const NODE_PAD_BOTTOM = (): number => BASE_NODE_PAD_BOTTOM * fontScale;
-export const VALUE_WIDTH = (): number => BASE_VALUE_WIDTH * fontScale;
-export const VALUE_HEIGHT = (): number => BASE_VALUE_HEIGHT * fontScale;
+const LEVEL_GEOM: Record<DetailLevel, { width: number; header: number; row: number; pad: number }> = {
+  full: { width: 250, header: 74, row: 27, pad: 14 },
+  compact: { width: 210, header: 56, row: 0, pad: 10 },
+  minimal: { width: 190, header: 60, row: 0, pad: 8 },
+};
+
+function geom(): (typeof LEVEL_GEOM)['full'] {
+  return LEVEL_GEOM[detailLevel];
+}
+
+export const NODE_WIDTH = (): number => geom().width;
+export const NODE_HEADER = (): number => geom().header;
+export const NODE_ROW = (): number => geom().row;
+export const NODE_PAD_BOTTOM = (): number => geom().pad;
+export const VALUE_WIDTH = (): number => 128;
+export const VALUE_HEIGHT = (): number => 46;
+/** 紧凑/极简层级隐藏变量胶囊，胶囊不占布局边界。 */
+export function valuesVisible(): boolean {
+  return detailLevel === 'full';
+}
 /**
  * Horizontal distance between a value pill's right edge and the method node it
  * feeds. Kept wider than the port hit target (26px) so the two clickable port
@@ -58,7 +70,8 @@ export function uid(prefix = 'id'): string {
 }
 
 export function nodeHeight(node: MethodNode): number {
-  return NODE_HEADER() + Math.max(1, Math.max(node.inputs.length, node.outputs.length)) * NODE_ROW() + NODE_PAD_BOTTOM();
+  const rows = NODE_ROW() ? Math.max(1, Math.max(node.inputs.length, node.outputs.length)) * NODE_ROW() : 0;
+  return NODE_HEADER() + rows + NODE_PAD_BOTTOM();
 }
 
 export function nodeSize(node: MethodNode): { width: number; height: number } {
@@ -511,7 +524,7 @@ export function graphBounds(graph: FlowGraph): { x: number; y: number; width: nu
     maxY = Math.max(maxY, n.position.y + nodeHeight(n));
   }
   for (const v of graph.values) {
-    if (v.hidden) continue;
+    if (v.hidden || !valuesVisible()) continue;
     minX = Math.min(minX, v.position.x);
     minY = Math.min(minY, v.position.y);
     maxX = Math.max(maxX, v.position.x + VALUE_WIDTH());

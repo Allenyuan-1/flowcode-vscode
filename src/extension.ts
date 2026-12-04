@@ -704,6 +704,56 @@ export class FlowCodeManager implements vscode.Disposable {
     }
   }
 
+  private async annotateSegments(segments: { id: string; label: string; code: string }[]): Promise<void> {
+    if (!segments.length) return;
+    const stored = await this.context.secrets.get(this.studioKeySecret) || '';
+    if (!stored.trim()) {
+      this.post({ type: 'segmentAnnotations', annotations: {}, error: '未配置 API Key，块名使用规则生成。' });
+      return;
+    }
+    try {
+      const config = vscode.workspace.getConfiguration('flowcode');
+      const baseUrl = (config.get<string>('aiBaseUrl') || 'https://api.openai.com/v1').replace(/\/+$/, '');
+      const model = config.get<string>('aiModel') || 'gpt-4o-mini';
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 60_000);
+      const response = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${stored}` },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'system',
+              content: '你是流程图注释助手。为每个代码块生成一个不超过 16 字的中文短语，具体说明它做了什么（输入→处理→输出）。禁止泛称（如「数据处理」「数值计算」「计算」），必须具体，例如「按日期分组求 5 日均值」「读取 Excel 并填充缺失值」「方差开方求标准差」。只输出一个 JSON 对象：{"explanations": {"块id": "短语"}}，不要输出 Markdown。',
+            },
+            {
+              role: 'user',
+              content: JSON.stringify(segments.map((s) => ({ id: s.id, label: s.label, code: s.code.slice(0, 4000) }))),
+            },
+          ],
+        }),
+      });
+      clearTimeout(timer);
+      if (!response.ok) throw new Error(`AI API 返回 ${response.status}`);
+      const data = await response.json() as { choices?: { message?: { content?: string } }[] };
+      const content = data.choices?.[0]?.message?.content;
+      if (!content) throw new Error('AI API 没有返回内容');
+      const jsonText = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      const parsed = JSON.parse(jsonText) as { explanations?: Record<string, unknown> };
+      const annotations: Record<string, string> = {};
+      for (const [id, text] of Object.entries(parsed.explanations ?? {})) {
+        if (typeof text === 'string' && text.trim()) annotations[id] = text.trim().slice(0, 24);
+      }
+      this.post({ type: 'segmentAnnotations', annotations });
+    } catch (error) {
+      this.post({ type: 'segmentAnnotations', annotations: {}, error: `AI 解释生成失败：${(error as Error).message}` });
+    }
+  }
+
   private async setupAiFromClipboard(): Promise<void> {
     const key = (await vscode.env.clipboard.readText()).trim();
     if (!key) {
@@ -784,6 +834,16 @@ export class FlowCodeManager implements vscode.Disposable {
         } catch (error) {
           this.post({ type: 'snippetParsed', error: (error as Error).message });
         }
+        break;
+      }
+      case 'annotateSegments': {
+        // AI 给功能块生成具体解释（数据怎么处理 / 引用什么方法 / 如何计算），
+        // 替代「数据处理」式泛称；无 Key 或失败时返回空，webview 退回规则名
+        await this.annotateSegments(
+          Array.isArray(message.segments)
+            ? message.segments.filter((s) => s && typeof s.id === 'string' && typeof s.code === 'string')
+            : [],
+        );
         break;
       }
       case 'sourceLines': {

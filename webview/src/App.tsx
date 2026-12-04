@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BUILTIN_METHODS } from '../../src/core/registry';
 import {
-  autoWire, cloneMethodNode, createMethodNode, createValueNode, findFreeSpot, graphBounds, NODE_HEADER, NODE_WIDTH,
+  autoWire, cloneMethodNode, createMethodNode, createValueNode, findFreeSpot, graphBounds, LEVEL_FONT_SCALE, NODE_HEADER, NODE_WIDTH,
   nodeHeight, removeEdge, removeNodes, uid,
 } from '../../src/core/graph';
 import { generatePython } from '../../src/core/generate';
 import { hydrateGraph } from '../../src/core/enrich';
 import { appendModule, blockSubGraph, canCollapse, collapseGraph, pruneSegments, replaceBlockMembers } from '../../src/core/merge';
-import type { FlowGraph, MethodSpec, Point, PortType } from '../../src/core/types';
+import type { FlowGraph, MethodSpec, Point, PortType, Segment } from '../../src/core/types';
 import { isVsCode, post, subscribe } from './host';
 import { initialState, reducer } from './store';
 import type { Selection } from './store';
@@ -55,8 +55,8 @@ export default function App() {
   const allMethods = useMemo(() => [...state.userMethods, ...BUILTIN_METHODS], [state.userMethods]);
   const mergedView = Boolean(state.merged && canCollapse(state.graph));
   const canvasGraph = useMemo(
-    () => (mergedView && state.graph ? collapseGraph(state.graph) : state.graph),
-    [mergedView, state.graph],
+    () => (mergedView && state.graph ? collapseGraph(state.graph, state.annotations) : state.graph),
+    [mergedView, state.graph, state.annotations, state.detailLevel],
   );
   const fileGraph = useMemo(
     () => (state.fileGraph ? layoutFileGraph(structuredClone(state.fileGraph)) : null),
@@ -76,6 +76,63 @@ export default function App() {
         error: (error as Error).message,
       };
     }
+  }, [state.graph]);
+
+  // ---- 块的具体解释（AI 或规则）：缓存按内容指纹失效 ----
+  const notesKey = (graph: FlowGraph, segment: Segment): string => {
+    const fp = `${segment.label}|${segment.members.length}|${segment.startLine}-${segment.endLine}`;
+    return `${graph.id}:${segment.id}:${fp}`;
+  };
+  const readNotesCache = (graph: FlowGraph, segment: Segment): string | undefined => {
+    try {
+      if (typeof localStorage === 'undefined') return undefined;
+      const map = JSON.parse(localStorage.getItem('flowcode.notes') ?? '{}') as Record<string, string>;
+      return map[notesKey(graph, segment)];
+    } catch {
+      return undefined;
+    }
+  };
+  const writeNotesCache = (current: typeof stateRef.current, annotations: Record<string, string>): void => {
+    const graph = current.graph;
+    if (!graph || typeof localStorage === 'undefined') return;
+    try {
+      const map = JSON.parse(localStorage.getItem('flowcode.notes') ?? '{}') as Record<string, string>;
+      for (const segment of graph.segments ?? []) {
+        const text = annotations[segment.id];
+        if (text) map[notesKey(graph, segment)] = text;
+      }
+      localStorage.setItem('flowcode.notes', JSON.stringify(map));
+    } catch {
+      // ignore
+    }
+  };
+
+  // 加载图后：有缓存的具体解释直接用；缺的收集代码发给宿主让 AI 生成
+  useEffect(() => {
+    const graph = state.graph;
+    if (!graph || !canCollapse(graph)) return;
+    const cached: Record<string, string> = {};
+    const missing: { id: string; label: string; code: string }[] = [];
+    for (const segment of graph.segments ?? []) {
+      const hit = readNotesCache(graph, segment);
+      if (hit) {
+        cached[segment.id] = hit;
+        continue;
+      }
+      if (cached[segment.id] || state.annotations[segment.id]) continue;
+      try {
+        const sub = blockSubGraph(graph, segment);
+        const result = generatePython(sub);
+        if (result.ok && result.code.trim()) {
+          missing.push({ id: segment.id, label: segment.label, code: result.code });
+        }
+      } catch {
+        // 块代码拼不出就跳过，规则名兜底
+      }
+    }
+    if (Object.keys(cached).length) dispatch({ type: 'annotations', annotations: cached });
+    if (missing.length) post({ type: 'annotateSegments', segments: missing });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.graph]);
 
   const handleHostMessage = useCallback((message: HostToWebview) => {
@@ -135,6 +192,13 @@ export default function App() {
       case 'fileGraph':
         dispatch({ type: 'loadFileGraph', graph: message.graph, root: message.root });
         break;
+      case 'segmentAnnotations': {
+        if (Object.keys(message.annotations ?? {}).length) {
+          dispatch({ type: 'annotations', annotations: message.annotations });
+          writeNotesCache(stateRef.current, message.annotations);
+        }
+        break;
+      }
       case 'studioResult': {
         // module generation: reuse the studio pipeline, then re-parse and append
         if (!modGenRef.current) break;
@@ -787,6 +851,8 @@ export default function App() {
                 orientation={state.orientation}
                 orientationMode={state.orientationMode}
                 minFontPx={state.minFontPx}
+                detailLevel={state.detailLevel}
+                onDetail={(level) => dispatch({ type: 'detail', level })}
                 syncing={state.syncing}
                 apiRef={canvasApi}
                 onViewport={(viewport) => dispatch({ type: 'viewport', viewport })}
@@ -817,9 +883,9 @@ export default function App() {
                 onRefresh={refresh}
               />
               {!merged && state.viewport.zoom > 0 && graph && canCollapse(graph) &&
-                (fitClamped || 14 * state.viewport.zoom < state.minFontPx) && (
+                (fitClamped || 14 * LEVEL_FONT_SCALE[state.detailLevel] * state.viewport.zoom < state.minFontPx) && (
                 <div className="canvas-suggest">
-                  {14 * state.viewport.zoom < state.minFontPx ? (
+                  {14 * LEVEL_FONT_SCALE[state.detailLevel] * state.viewport.zoom < state.minFontPx ? (
                     <>
                       <span>
                         缩放到 {Math.round(state.viewport.zoom * 100)}% 字体已小于可读大小
@@ -869,6 +935,7 @@ export default function App() {
               {merged && state.selected?.kind === 'node' && graph && (
                 <MergedBlockPanel
                   graph={graph}
+                  annotations={state.annotations}
                   selectedId={state.selected.id}
                   onLocate={(nodeId, line) => {
                     dispatch({ type: 'merged', merged: false });

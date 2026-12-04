@@ -1,4 +1,5 @@
-import { collectWarnings, foldSourceValues, syncSignature } from '../../src/core/graph';
+import { collectWarnings, foldSourceValues, setDetailLevel, syncSignature } from '../../src/core/graph';
+import type { DetailLevel } from '../../src/core/graph';
 import { demoGraph, demoMethods } from '../../src/core/sample';
 import { enrichGraph } from '../../src/core/enrich';
 import { layoutGraph } from '../../src/core/layout';
@@ -72,6 +73,13 @@ export interface AppState {
   merged: boolean;
   /** Whether the user has a saved view preference for the current entry. */
   viewPrefKnown: boolean;
+  /**
+   * 缩放自适应层级：缩小视图时自动切 compact/minimal（隐藏解释与变量接口、
+   * 放大标题），放大后还原 full。
+   */
+  detailLevel: DetailLevel;
+  /** AI 生成的块具体解释（块 id → 短语），替代「数据处理」式泛称。 */
+  annotations: Record<string, string>;
   demo: boolean;
   applyOpen: boolean;
   helpOpen: boolean;
@@ -175,6 +183,8 @@ export function initialState(): AppState {
     minFontPx: readMinFontPx(),
     merged: false,
     viewPrefKnown: false,
+    detailLevel: 'full',
+    annotations: {},
     demo: false,
     applyOpen: false,
     helpOpen: false,
@@ -227,6 +237,8 @@ export type Action =
   | { type: 'dirty'; dirty: boolean }
   | { type: 'fit' }
   | { type: 'reflow'; width: number; height: number; orientation: FlowOrientation }
+  | { type: 'detail'; level: DetailLevel }
+  | { type: 'annotations'; annotations: Record<string, string> }
   | { type: 'minFont'; px: number }
   | { type: 'orientation'; orientation: FlowOrientation; mode: 'auto' | 'manual' }
   | { type: 'merged'; merged: boolean }
@@ -295,6 +307,9 @@ export function reducer(state: AppState, action: Action): AppState {
       const pref = readViewPref(next);
       next.merged = pref.merged;
       next.viewPrefKnown = pref.known;
+      next.detailLevel = 'full';
+      setDetailLevel('full');
+      next.annotations = {};
       return next;
     }
     case 'addUserMethod':
@@ -439,6 +454,15 @@ export function reducer(state: AppState, action: Action): AppState {
       // 只影响 fit 的可读下限（不重排布局）；FlowCanvas 会让缩放立即跟手
       return { ...state, minFontPx: px, fitSignal: state.fitSignal + 1 };
     }
+    case 'detail': {
+      if (action.level === state.detailLevel) return state;
+      setDetailLevel(action.level);
+      // 几何随层级变化：重排布局，但保留当前缩放（不 fit）
+      return { ...state, detailLevel: action.level, layoutSignal: state.layoutSignal + 1 };
+    }
+    case 'annotations':
+      if (!Object.keys(action.annotations).length) return state;
+      return { ...state, annotations: { ...state.annotations, ...action.annotations } };
     case 'orientation':
       return { ...state, orientation: action.orientation, orientationMode: action.mode };
     case 'merged': {

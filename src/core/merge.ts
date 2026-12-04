@@ -14,7 +14,11 @@ const MAX_ROW_WIDTH = 1320;
  * the normal canvas, so layout, zoom and fit all keep working — and code
  * generation never sees it, because the original graph is left untouched.
  */
-export function collapseGraph(graph: FlowGraph): FlowGraph {
+/**
+ * 折叠成语义块视图。`annotations` 是 AI 生成的具体解释（块 id → 短语），
+ * 有就用它当块名；没有就退回规则名——库引用块直接列出引用了哪些模块。
+ */
+export function collapseGraph(graph: FlowGraph, annotations?: Record<string, string>): FlowGraph {
   const segments = graph.segments ?? [];
   if (!segments.length) return graph;
 
@@ -30,9 +34,8 @@ export function collapseGraph(graph: FlowGraph): FlowGraph {
       id,
       key: id,
       methodId: `segment:${segment.kind}`,
-      // 块头 origin 标签已显示类别（库引用/数据处理…），名字去掉重复前缀，
-      // 标题行不被挤压，长块名不再省略号截断
-      name: segment.label.replace(/^[^：:]+[：:]\s*/, ''),
+      // 块名 = 具体解释（AI 或规则），不要「数据处理」这类泛称
+      name: blockName(graph, segment, annotations),
       qualifiedName: segment.kind,
       kind: 'method',
       // 块卡片直接携带从代码推导的语义：输出 ← 输入 · 算法
@@ -184,6 +187,36 @@ function blockKindLabel(kind: string): string {
     case 'shape': return '形状重构';
     default: return '数据处理';
   }
+}
+
+/** 块的显示名：优先具体解释（AI 或规则），绝不落回「数据处理」式泛称。 */
+function blockName(graph: FlowGraph, segment: Segment, annotations?: Record<string, string>): string {
+  const note = annotations?.[segment.id]?.trim();
+  if (note) return note;
+  if (segment.kind === 'lib') {
+    // 引用什么方法：列出实际引用的模块（os、pandas…），而不是「库引用」
+    const modules = [...new Set(
+      segment.members
+        .map((memberId) => graph.nodes.find((node) => node.id === memberId))
+        .filter((node): node is MethodNode => Boolean(node))
+        .map((node) => (node.callee ?? '').split('.')[0])
+        .filter(Boolean),
+    )];
+    return modules.length ? modules.join('、') : segment.label;
+  }
+  const bare = segment.label.replace(/^[^：:]+[：:]\s*/, '');
+  // 全运算符块：「数值计算」泛称 → 列出实际运算（方差、开方…）
+  if (bare === '数值计算') {
+    const ops = [...new Set(
+      segment.members
+        .map((memberId) => graph.nodes.find((node) => node.id === memberId))
+        .filter((node): node is MethodNode => Boolean(node))
+        .map((node) => node.name)
+        .filter(Boolean),
+    )].slice(0, 4);
+    return ops.length ? ops.join('、') : bare;
+  }
+  return bare;
 }
 
 function toPort(id: string, name: string, type: string): Port {

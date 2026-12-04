@@ -7,6 +7,7 @@ import {
   VALUE_WIDTH,
   nodeHeight,
   portPosition,
+  valuesVisible,
 } from './graph';
 import type { FlowGraph, MethodNode, Point, ValueNode } from './types';
 
@@ -437,7 +438,7 @@ function centerIn(graph: FlowGraph, options: LayoutOptions): void {
     maxY = Math.max(maxY, n.position.y + nodeHeight(n));
   }
   for (const v of graph.values) {
-    if (v.hidden) continue;
+    if (v.hidden || !valuesVisible()) continue;
     minX = Math.min(minX, v.position.x);
     minY = Math.min(minY, v.position.y);
     maxX = Math.max(maxX, v.position.x + VALUE_WIDTH());

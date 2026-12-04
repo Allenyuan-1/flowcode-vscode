@@ -31,7 +31,8 @@ export type HostToWebview =
   | { type: 'studioKeyStatus'; hasKey: boolean }
   | { type: 'studioResult'; draft: StudioDraft; source: 'ai' | 'local'; error?: string }
   | { type: 'snippetParsed'; graph?: FlowGraph; error?: string }
-  | { type: 'sourceLines'; text: string; error?: string };
+  | { type: 'sourceLines'; text: string; error?: string }
+  | { type: 'segmentAnnotations'; annotations: Record<string, string>; error?: string };
 
 export type WebviewToHost =
   | { type: 'ready' }
@@ -50,4 +51,5 @@ export type WebviewToHost =
   | { type: 'studioSaveKey'; key: string }
   | { type: 'studioGenerate'; requirements: string; code?: string; apiKey?: string }
   | { type: 'parseSnippet'; code: string }
-  | { type: 'sourceLines'; start: number; end: number };
+  | { type: 'sourceLines'; start: number; end: number }
+  | { type: 'annotateSegments'; segments: { id: string; label: string; code: string }[] };

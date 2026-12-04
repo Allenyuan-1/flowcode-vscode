@@ -6,7 +6,7 @@ import { generatePython } from '../src/core/generate';
 import { hydrateGraph } from '../src/core/enrich';
 import {
   connect, connectionError, createMethodNode, createValueNode, findFreeSpot, graphBounds, nodeHeight, NODE_WIDTH, portPosition, removeNodes,
-  setFontScale,
+  setDetailLevel, valuesVisible,
 } from '../src/core/graph';
 import { layoutGraph } from '../src/core/layout';
 import { appendModule, collapseGraph, pruneSegments, replaceBlockMembers } from '../src/core/merge';
@@ -358,8 +358,8 @@ describe('layout and placement', () => {
     expect(Math.max(...xs)).toBeGreaterThan(width - 200);
   });
 
-  it('scales node geometry with the font scale while gaps stay fixed', () => {
-    setFontScale(1.5);
+  it('adapts geometry per detail level while gaps stay fixed', () => {
+    setDetailLevel('compact');
     try {
       const spec = (name: string): MethodSpec => ({
         id: name,
@@ -374,27 +374,31 @@ describe('layout and placement', () => {
       });
       const a = createMethodNode(spec('a'), { x: 0, y: 0 }, 'a');
       const b = createMethodNode(spec('b'), { x: 0, y: 0 }, 'b');
+      const pill = createValueNode({ kind: 'literal', name: 'x', type: 'number', position: { x: 0, y: 0 } });
       const graph: FlowGraph = {
         version: 1,
-        id: 'font-scale',
+        id: 'detail-level',
         name: 'main',
         language: 'python',
         entryKind: 'module',
         params: [],
         returns: [],
         nodes: [a, b],
-        values: [],
+        values: [pill],
         edges: [],
         warnings: [],
       };
       layoutGraph(graph, { orientation: 'vertical', width: 1000, height: 1400 });
-      expect(NODE_WIDTH()).toBeCloseTo(375);
-      expect(nodeHeight(a)).toBeCloseTo((74 + 2 * 27 + 14) * 1.5);
-      // boxes scale, the row gap does not: neighbours sit scaled-width apart
+      expect(NODE_WIDTH()).toBeCloseTo(210);
+      // 参数行不再占高：头部 + 底部留白
+      expect(nodeHeight(a)).toBeCloseTo(56 + 10);
+      // 行距保持固定（44），不随层级缩放
       expect(b.position.x - a.position.x).toBeCloseTo(NODE_WIDTH() + 44);
+      // 隐藏的变量胶囊不占边界
       expect(graphBounds(graph).width).toBeCloseTo(2 * NODE_WIDTH() + 44);
+      expect(valuesVisible()).toBe(false);
     } finally {
-      setFontScale(1);
+      setDetailLevel('full');
     }
   });
 
@@ -798,6 +802,25 @@ describe('merged blocks', () => {
     expect((byName.get('df → float') ?? 0)).toBeGreaterThanOrEqual(3);
     const morphBlock = collapsed.nodes.find((node) => node.name === 'df → float');
     expect(morphBlock?.category).toBe('格式转换');
+  });
+
+  it('names blocks with specifics instead of generic labels', () => {
+    const withLib = [
+      'def load(path):',
+      '    base = os.path.join(path, "a.xlsx")',
+      '    df = pd.read_excel(base)',
+      '    return df.astype(float)',
+    ].join('\n');
+    const parsed = parse(withLib, 'load');
+    const collapsed = collapseGraph(parsed.graph);
+    // 库引用块列出实际引用的模块，而不是「库引用」泛称
+    const lib = collapsed.nodes.find((node) => node.methodId === 'segment:lib');
+    expect(lib?.name).toBe('os');
+    expect(lib?.name).not.toContain('库引用');
+    // AI 解释优先于规则名
+    const annotated = collapseGraph(parsed.graph, { [lib!.id.replace('blk:', '')]: '引用系统与路径模块' });
+    const lib2 = annotated.nodes.find((node) => node.methodId === 'segment:lib');
+    expect(lib2?.name).toBe('引用系统与路径模块');
   });
 
   it('appends an AI-generated module as a new segment', () => {

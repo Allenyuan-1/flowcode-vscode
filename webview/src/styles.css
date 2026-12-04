@@ -4226,6 +4226,20 @@ body.vscode-light .error-banner.is-syntax {
   font-family: inherit;
   margin-right: 2px;
 }
+/* 缩放自适应层级：缩小视图时让出解释与变量接口，放大标题 */
+.canvas-world.detail-compact .node-effect,
+.canvas-world.detail-compact .node-body,
+.canvas-world.detail-minimal .node-effect,
+.canvas-world.detail-minimal .node-body,
+.canvas-world.detail-minimal .node-stage,
+.canvas-world.detail-minimal .node-cell {
+  display: none;
+}
+.canvas-world.detail-compact .value-node,
+.canvas-world.detail-minimal .value-node {
+  display: none;
+}
+
 .edge-label {
   font-size: calc(10.5px * var(--fc-font-scale, 1));
   font-family: var(--fc-mono, Consolas, monospace);

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FlowGraph, Endpoint, Point, PortType } from '../../../src/core/types';
 import {
-  NODE_HEADER, NODE_ROW, NODE_WIDTH, VALUE_GAP, VALUE_WIDTH, VALUE_HEIGHT, cloneMethodNode, connect,
+  LEVEL_FONT_SCALE, NODE_HEADER, NODE_ROW, NODE_WIDTH, VALUE_GAP, VALUE_WIDTH, VALUE_HEIGHT, cloneMethodNode, connect,
   connectionError, createValueNode, graphBounds, nodeHeight, portPosition, pruneValues, uid,
 } from '../../../src/core/graph';
+import type { DetailLevel } from '../../../src/core/graph';
 import type { FlowOrientation } from '../../../src/core/layout';
 import { clamp, uniqueName } from '../utils';
 import { computeFocus } from '../focus';
@@ -72,6 +73,9 @@ interface Props {
   orientationMode: 'auto' | 'manual';
   /** Minimum on-screen font size in px that fit() guarantees (9–20). */
   minFontPx: number;
+  /** 缩放自适应层级：compact/minimal 隐藏解释与变量接口并放大标题。 */
+  detailLevel: DetailLevel;
+  onDetail: (level: DetailLevel) => void;
   syncing: boolean;
   apiRef: React.MutableRefObject<CanvasApi | null>;
   onViewport: (viewport: Viewport) => void;
@@ -233,11 +237,12 @@ export function FlowCanvas(props: Props) {
       (size.height - padding * 2) / bounds.height,
     );
     // The viewer must always be able to read EVERY label — including the
-    // small kind tags (库引用/数据处理) and the effect line — not just the
-    // node title. The floor references the title font (14px); the smaller
-    // labels are sized so they stay readable at the same zoom. The floor
-    // itself is the user's 字号 setting (minFontPx).
-    const floor = Math.min(1.2, props.minFontPx / 14);
+    // small kind tags and the effect line — not just the node title. The
+    // floor references the title font (14px × 层级倍率); the smaller labels
+    // are sized so they stay readable at the same zoom. The floor itself is
+    // the user's 字号 setting (minFontPx).
+    const titlePx = 14 * LEVEL_FONT_SCALE[props.detailLevel];
+    const floor = Math.min(1.2, props.minFontPx / titlePx);
     const zoom = clamp(Math.max(ideal, floor), 0.05, 1.2);
     const clamped = ideal < zoom - 1e-6;
     props.onViewport({
@@ -246,7 +251,7 @@ export function FlowCanvas(props: Props) {
       zoom,
     });
     props.onFitClamped?.(clamped);
-  }, [size.width, size.height, props.onViewport, props.onFitClamped, props.minFontPx]);
+  }, [size.width, size.height, props.onViewport, props.onFitClamped, props.minFontPx, props.detailLevel]);
 
   const lastFitSignal = useRef(-1);
   const previousSize = useRef({ width: 0, height: 0 });
@@ -380,6 +385,21 @@ export function FlowCanvas(props: Props) {
     zoomCenter(props.minFontPx / previous);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.minFontPx]);
+
+  // 缩放自适应：缩小视图到阈值自动降层级（隐藏解释/变量接口、放大标题），
+  // 放大后还原。滞回区间避免在阈值附近来回跳。
+  useEffect(() => {
+    const z = props.viewport.zoom;
+    if (!z) return;
+    const current = props.detailLevel;
+    let desired = current;
+    if (current === 'full' && z < 0.6) desired = 'compact';
+    else if (current === 'compact' && z < 0.44) desired = 'minimal';
+    else if (current === 'compact' && z > 0.68) desired = 'full';
+    else if (current === 'minimal' && z > 0.6) desired = 'compact';
+    if (desired !== current) props.onDetail(desired);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.viewport.zoom]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -748,9 +768,10 @@ export function FlowCanvas(props: Props) {
       }}
     >
       <div
-        className="canvas-world"
+        className={`canvas-world detail-${props.detailLevel}`}
         style={{
           transform: `translate(${props.viewport.x}px, ${props.viewport.y}px) scale(${props.viewport.zoom})`,
+          ['--fc-font-scale' as string]: LEVEL_FONT_SCALE[props.detailLevel],
         }}
       >
         <Edges

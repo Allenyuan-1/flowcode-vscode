@@ -10,6 +10,8 @@ import type { HostToWebview } from '../messages';
 interface Props {
   /** The ORIGINAL (structure) graph: segments and their member nodes live here. */
   graph: FlowGraph;
+  /** AI 生成的具体解释（块 id → 短语），面板标题用它替代泛称标签。 */
+  annotations?: Record<string, string>;
   /** Selected block node id (`blk:<segmentId>`). */
   selectedId: string;
   /** Jump back to the structure view and reveal the member. */
@@ -27,7 +29,7 @@ interface Props {
  * AI 调整——把块的代码和你的要求发给 AI，返回的新代码解析后替换块内
  * 成员（边界按端口名重新接线），再「应用到代码」写回源码。
  */
-export function MergedBlockPanel({ graph, selectedId, onLocate, onDeleteMember, onDeleteBlock, onSplice }: Props) {
+export function MergedBlockPanel({ graph, annotations, selectedId, onLocate, onDeleteMember, onDeleteBlock, onSplice }: Props) {
   const segment = useMemo(() => {
     const segmentId = selectedId.startsWith('blk:') ? selectedId.slice(4) : '';
     return (graph.segments ?? []).find((item) => item.id === segmentId) ?? null;
@@ -122,7 +124,7 @@ export function MergedBlockPanel({ graph, selectedId, onLocate, onDeleteMember, 
     <>
       <aside className="merged-panel" aria-label="块成员">
         <header className="merged-panel-head">
-          <b>{segment.label}</b>
+          <b>{annotations?.[segment.id] ?? segment.label}</b>
           <span>{segment.size} 个成员 · L{segment.startLine}–{segment.endLine}</span>
           <div className="merged-panel-actions">
             <button

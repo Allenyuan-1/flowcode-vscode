@@ -3,7 +3,7 @@ import type { FlowGraph, MethodNode, Port, ValueNode } from '../../../src/core/t
 import { nodeHeight, NODE_ROW, NODE_WIDTH } from '../../../src/core/graph';
 import { typeLabel, portColor } from '../../../src/core/types';
 import { ExternalLink, Trash } from '../icons';
-import { kindLabel, methodGlyph } from '../utils';
+import { methodGlyph } from '../utils';
 import { categoryColor } from '../../../src/core/registry';
 import type { MethodSpec } from '../../../src/core/types';
 
@@ -114,12 +114,6 @@ export function MethodNodeView({
               </span>
             )}
             <span className="node-name">{node.name}</span>
-            {/* 块的类别标签与名字重复时（如「读取并初始化」）不再重复显示 */}
-            {(isBlock ? node.category !== node.name && node.category : kindLabel(methodLike)) && (
-              <span className={`node-origin ${node.origin}`}>
-                {isBlock ? node.category : kindLabel(methodLike)}
-              </span>
-            )}
             {graph.cells && graph.cellIndex === -1 && node.cellIndex !== undefined && node.cellIndex >= 0 && (
               <span className="node-cell">C{node.cellIndex + 1}</span>
             )}
