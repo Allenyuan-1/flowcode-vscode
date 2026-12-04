@@ -1,4 +1,4 @@
-import { collectWarnings, foldSourceValues, setFontScale, syncSignature } from '../../src/core/graph';
+import { collectWarnings, foldSourceValues, syncSignature } from '../../src/core/graph';
 import { demoGraph, demoMethods } from '../../src/core/sample';
 import { enrichGraph } from '../../src/core/enrich';
 import { layoutGraph } from '../../src/core/layout';
@@ -63,13 +63,15 @@ export interface AppState {
   orientation: FlowOrientation;
   orientationMode: 'auto' | 'manual';
   /**
-   * Canvas font scale (0.6–1.6). Node text and boxes grow together while
-   * layout gaps stay fixed, so raising it makes fonts bigger relative to the
-   * graph. Persisted across sessions; geometry follows via setFontScale.
+   * Minimum on-screen font size in px (9–20): what fit() guarantees the
+   * viewer can read. A+/A− adjusts THIS — bigger px means text visibly
+   * bigger on screen, at the cost of seeing less of the graph. Persisted.
    */
-  fontScale: number;
+  minFontPx: number;
   /** Show the graph folded into semantic merge blocks (view only). */
   merged: boolean;
+  /** Whether the user has a saved view preference for the current entry. */
+  viewPrefKnown: boolean;
   demo: boolean;
   applyOpen: boolean;
   helpOpen: boolean;
@@ -80,31 +82,63 @@ export interface AppState {
   lastHistoryAt: number;
 }
 
-const FONT_SCALE_MIN = 0.6;
-const FONT_SCALE_MAX = 1.6;
-const FONT_SCALE_KEY = 'flowcode.fontScale';
+const MIN_FONT_PX_MIN = 9;
+const MIN_FONT_PX_MAX = 20;
+const MIN_FONT_PX_DEFAULT = 12;
+const MIN_FONT_PX_KEY = 'flowcode.minFontPx';
+const VIEW_PREF_KEY = 'flowcode.viewPref';
 
-function readFontScale(): number {
+function readMinFontPx(): number {
   try {
-    const stored = typeof localStorage === 'undefined' ? null : localStorage.getItem(FONT_SCALE_KEY);
+    if (typeof localStorage === 'undefined') return MIN_FONT_PX_DEFAULT;
+    const stored = localStorage.getItem(MIN_FONT_PX_KEY);
     const value = stored ? Number(stored) : NaN;
-    if (Number.isFinite(value)) return Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, value));
+    if (Number.isFinite(value) && value >= MIN_FONT_PX_MIN && value <= MIN_FONT_PX_MAX) return value;
+    // migrate from the old 0.6.1/0.6.2 scale knob (0.6–1.6): meaningless here
   } catch {
     // storage unavailable (private mode) — fall back to default
   }
-  return 1;
+  return MIN_FONT_PX_DEFAULT;
 }
 
-function writeFontScale(scale: number): void {
+function writeMinFontPx(px: number): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(FONT_SCALE_KEY, String(scale));
+    if (typeof localStorage !== 'undefined') localStorage.setItem(MIN_FONT_PX_KEY, String(px));
   } catch {
     // ignore
   }
 }
 
-export function clampFontScale(scale: number): number {
-  return Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, Math.round(scale * 10) / 10));
+export function clampMinFontPx(px: number): number {
+  return Math.min(MIN_FONT_PX_MAX, Math.max(MIN_FONT_PX_MIN, Math.round(px)));
+}
+
+/** Remember which view (structure / merged) the user prefers for an entry. */
+function viewPrefKey(state: Pick<AppState, 'fileName' | 'graph'>): string {
+  return `${state.fileName}:${state.graph?.id ?? ''}`;
+}
+
+function readViewPref(state: Pick<AppState, 'fileName' | 'graph'>): { known: boolean; merged: boolean } {
+  try {
+    if (typeof localStorage === 'undefined') return { known: false, merged: false };
+    const map = JSON.parse(localStorage.getItem(VIEW_PREF_KEY) ?? '{}') as Record<string, unknown>;
+    const key = viewPrefKey(state);
+    if (!Object.prototype.hasOwnProperty.call(map, key)) return { known: false, merged: false };
+    return { known: true, merged: map[key] === true };
+  } catch {
+    return { known: false, merged: false };
+  }
+}
+
+function writeViewPref(state: Pick<AppState, 'fileName' | 'graph' | 'merged'>, merged: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const map = JSON.parse(localStorage.getItem(VIEW_PREF_KEY) ?? '{}') as Record<string, unknown>;
+    map[viewPrefKey(state)] = merged;
+    localStorage.setItem(VIEW_PREF_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
 }
 
 export function initialState(): AppState {
@@ -138,8 +172,9 @@ export function initialState(): AppState {
     layoutSignal: 0,
     orientation: 'vertical',
     orientationMode: 'manual',
-    fontScale: readFontScale(),
+    minFontPx: readMinFontPx(),
     merged: false,
+    viewPrefKnown: false,
     demo: false,
     applyOpen: false,
     helpOpen: false,
@@ -192,7 +227,7 @@ export type Action =
   | { type: 'dirty'; dirty: boolean }
   | { type: 'fit' }
   | { type: 'reflow'; width: number; height: number; orientation: FlowOrientation }
-  | { type: 'fontScale'; scale: number }
+  | { type: 'minFont'; px: number }
   | { type: 'orientation'; orientation: FlowOrientation; mode: 'auto' | 'manual' }
   | { type: 'merged'; merged: boolean }
   | { type: 'applyOpen'; open: boolean }
@@ -232,9 +267,9 @@ function withHistory(state: AppState, next: FlowGraph, historyKey?: string): Pic
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
-    case 'loadGraph':
-      setFontScale(state.fontScale);
-      return {
+    case 'loadGraph': {
+      // 记住这个入口上次用的视图（结构 / 按功能合并），下次直接打开成那样
+      const next: AppState = {
         ...state,
         graph: action.graph,
         userMethods: action.methods,
@@ -257,6 +292,11 @@ export function reducer(state: AppState, action: Action): AppState {
         applyOpen: false,
         demo: action.demo ?? false,
       };
+      const pref = readViewPref(next);
+      next.merged = pref.merged;
+      next.viewPrefKnown = pref.known;
+      return next;
+    }
     case 'addUserMethod':
       return {
         ...state,
@@ -264,7 +304,6 @@ export function reducer(state: AppState, action: Action): AppState {
         libraryTab: 'file',
       };
     case 'loadDemo': {
-      setFontScale(state.fontScale);
       const methods = demoMethods();
       const graph = enrichGraph(demoGraph(), methods);
       return {
@@ -384,7 +423,6 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, fitSignal: state.fitSignal + 1 };
     case 'reflow': {
       if (!state.graph) return state;
-      setFontScale(state.fontScale);
       const graph = structuredClone(state.graph);
       layoutGraph(graph, { width: action.width, height: action.height, orientation: action.orientation });
       return {
@@ -394,23 +432,20 @@ export function reducer(state: AppState, action: Action): AppState {
         fitSignal: state.fitSignal + 1,
       };
     }
-    case 'fontScale': {
-      const scale = clampFontScale(action.scale);
-      if (scale === state.fontScale) return state;
-      setFontScale(scale);
-      writeFontScale(scale);
-      // geometry derives from the module-level scale; reflow + fit re-apply it
-      return {
-        ...state,
-        fontScale: scale,
-        layoutSignal: state.layoutSignal + 1,
-        fitSignal: state.fitSignal + 1,
-      };
+    case 'minFont': {
+      const px = clampMinFontPx(action.px);
+      if (px === state.minFontPx) return state;
+      writeMinFontPx(px);
+      // 只影响 fit 的可读下限（不重排布局）；FlowCanvas 会让缩放立即跟手
+      return { ...state, minFontPx: px, fitSignal: state.fitSignal + 1 };
     }
     case 'orientation':
       return { ...state, orientation: action.orientation, orientationMode: action.mode };
-    case 'merged':
-      return { ...state, merged: action.merged, fitSignal: state.fitSignal + 1 };
+    case 'merged': {
+      const next = { ...state, merged: action.merged, fitSignal: state.fitSignal + 1 };
+      writeViewPref(next, action.merged);
+      return next;
+    }
     case 'applyOpen':
       return { ...state, applyOpen: action.open };
     case 'helpOpen':

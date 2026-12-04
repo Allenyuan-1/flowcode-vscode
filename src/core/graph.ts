@@ -28,7 +28,8 @@ export function getFontScale(): number {
   return fontScale;
 }
 
-const BASE_NODE_WIDTH = 230;
+/** Wide enough for 14px Chinese block names without ellipsis. */
+const BASE_NODE_WIDTH = 250;
 /** Head room for the 14px title + up to two lines of 12px effect text. */
 const BASE_NODE_HEADER = 74;
 const BASE_NODE_ROW = 27;

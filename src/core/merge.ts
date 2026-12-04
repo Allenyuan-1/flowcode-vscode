@@ -30,7 +30,9 @@ export function collapseGraph(graph: FlowGraph): FlowGraph {
       id,
       key: id,
       methodId: `segment:${segment.kind}`,
-      name: segment.label,
+      // 块头 origin 标签已显示类别（库引用/数据处理…），名字去掉重复前缀，
+      // 标题行不被挤压，长块名不再省略号截断
+      name: segment.label.replace(/^[^：:]+[：:]\s*/, ''),
       qualifiedName: segment.kind,
       kind: 'method',
       // 块卡片直接携带从代码推导的语义：输出 ← 输入 · 算法

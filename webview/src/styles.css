@@ -1080,6 +1080,7 @@ body.vscode-light .node {
 }
 
 .node-head {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 9px;
@@ -1165,12 +1166,14 @@ body.vscode-light .node {
 }
 
 .node-actions {
+  /* 悬停才出现的操作按钮不再占标题行宽度，块名能完整显示 */
+  position: absolute;
+  top: 12px;
+  right: 11px;
   display: flex;
   gap: 1px;
   opacity: 0;
   transition: opacity 0.12s;
-  margin-top: -2px;
-  margin-right: -3px;
 }
 
 .node:hover .node-actions,

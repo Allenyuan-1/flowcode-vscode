@@ -17,7 +17,7 @@ interface Props {
   viewMode: ViewMode;
   orientation: FlowOrientation;
   orientationMode: 'auto' | 'manual';
-  fontScale: number;
+  minFontPx: number;
   merged: boolean;
   canMerge: boolean;
   dirty: boolean;
@@ -31,7 +31,7 @@ interface Props {
   onCell: (cell: number) => void;
   onViewMode: (mode: ViewMode) => void;
   onOrientation: (mode: 'auto' | 'horizontal' | 'vertical') => void;
-  onFontScale: (delta: number) => void;
+  onMinFont: (px: number) => void;
   onMerged: (merged: boolean) => void;
   onRefresh: () => void;
   onUndo: () => void;
@@ -145,18 +145,18 @@ export function TopBar(props: Props) {
           <div className="font-toggle" role="group" aria-label="字体大小">
             <button
               className="font-minus"
-              onClick={() => props.onFontScale(-0.1)}
-              disabled={props.fontScale <= 0.6}
-              title="减小节点字体"
+              onClick={() => props.onMinFont(props.minFontPx - 1)}
+              disabled={props.minFontPx <= 9}
+              title="屏幕上字号更小：能看到更多图"
             >A−</button>
-            <span className="font-value" title={`节点字体大小：${Math.round(props.fontScale * 100)}%（适应窗口时字体始终不小于可读大小）`}>
-              {Math.round(props.fontScale * 100)}%
+            <span className="font-value" title={`屏幕上的最小字号 ${props.minFontPx}px：适应窗口时字体不小于这个大小，点 A+/A− 立即生效`}>
+              字号 {props.minFontPx}px
             </span>
             <button
               className="font-plus"
-              onClick={() => props.onFontScale(0.1)}
-              disabled={props.fontScale >= 1.6}
-              title="增大节点字体：同样可读的情况下能容纳更多图"
+              onClick={() => props.onMinFont(props.minFontPx + 1)}
+              disabled={props.minFontPx >= 20}
+              title="屏幕上字号更大：立即变大，看到更少但更清楚"
             >A+</button>
           </div>
         )}

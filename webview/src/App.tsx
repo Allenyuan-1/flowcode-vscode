@@ -41,6 +41,8 @@ export default function App() {
   const [fileFitSignal, setFileFitSignal] = useState(0);
   const [paramEdit, setParamEdit] = useState<ParamEditTarget | null>(null);
   const [fitClamped, setFitClamped] = useState(false);
+  /** 刚加载完图、第一次 fit 尚未发生：用于「放不下就自动切合并视图」。 */
+  const justLoadedRef = useRef(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [modGenOpen, setModGenOpen] = useState(false);
   const [modGenReq, setModGenReq] = useState('');
@@ -54,8 +56,7 @@ export default function App() {
   const mergedView = Boolean(state.merged && canCollapse(state.graph));
   const canvasGraph = useMemo(
     () => (mergedView && state.graph ? collapseGraph(state.graph) : state.graph),
-    // fontScale feeds module-level geometry, so block layout must be rebuilt
-    [mergedView, state.graph, state.fontScale],
+    [mergedView, state.graph],
   );
   const fileGraph = useMemo(
     () => (state.fileGraph ? layoutFileGraph(structuredClone(state.fileGraph)) : null),
@@ -86,6 +87,7 @@ export default function App() {
           previous.graph?.entryKind === message.graph.entryKind &&
           previous.fileName === message.fileName;
         try {
+          justLoadedRef.current = true;
           const graph = hydrateGraph(message.graph, message.methods, sameEntry && previous.graph ? previous.graph : undefined);
           dispatch({
             type: 'loadGraph',
@@ -693,7 +695,7 @@ export default function App() {
         viewMode={state.viewMode}
         orientation={state.orientation}
         orientationMode={state.orientationMode}
-        fontScale={state.fontScale}
+        minFontPx={state.minFontPx}
         merged={merged}
         canMerge={canCollapse(graph)}
         dirty={state.dirty}
@@ -707,7 +709,7 @@ export default function App() {
         onCell={changeCell}
         onViewMode={changeViewMode}
         onOrientation={setOrientation}
-        onFontScale={(delta) => dispatch({ type: 'fontScale', scale: state.fontScale + delta })}
+        onMinFont={(px) => dispatch({ type: 'minFont', px })}
         onMerged={(value) => dispatch({ type: 'merged', merged: value })}
         onRefresh={refresh}
         onUndo={() => dispatch({ type: 'undo' })}
@@ -784,11 +786,22 @@ export default function App() {
                 layoutSignal={state.layoutSignal}
                 orientation={state.orientation}
                 orientationMode={state.orientationMode}
-                fontScale={state.fontScale}
+                minFontPx={state.minFontPx}
                 syncing={state.syncing}
                 apiRef={canvasApi}
                 onViewport={(viewport) => dispatch({ type: 'viewport', viewport })}
-                onFitClamped={setFitClamped}
+                onFitClamped={(clamped) => {
+                  setFitClamped(clamped);
+                  // 第一次适应就放不下，且用户没保存过这个入口的视图偏好：
+                  // 自动切到整图可读的按功能合并，别让用户面对一个缩到角落的
+                  // 局部视图再手动点按钮。保存过偏好（结构/合并）就尊重选择。
+                  if (clamped && justLoadedRef.current && !merged && !state.viewPrefKnown && canCollapse(state.graph)) {
+                    justLoadedRef.current = false;
+                    dispatch({ type: 'merged', merged: true });
+                    dispatch({ type: 'toast', kind: 'info', message: '结构视图放不下可读大小，已切到「按功能合并」整图可读；点「结构」可切回。' });
+                  }
+                  if (!clamped) justLoadedRef.current = false;
+                }}
                 onReflow={reflow}
                 onSelect={handleSelect}
                 onMutate={handleMutate}
@@ -804,9 +817,9 @@ export default function App() {
                 onRefresh={refresh}
               />
               {!merged && state.viewport.zoom > 0 && graph && canCollapse(graph) &&
-                (fitClamped || 14 * state.fontScale * state.viewport.zoom < 10) && (
+                (fitClamped || 14 * state.viewport.zoom < state.minFontPx) && (
                 <div className="canvas-suggest">
-                  {14 * state.fontScale * state.viewport.zoom < 10 ? (
+                  {14 * state.viewport.zoom < state.minFontPx ? (
                     <>
                       <span>
                         缩放到 {Math.round(state.viewport.zoom * 100)}% 字体已小于可读大小
@@ -826,9 +839,9 @@ export default function App() {
                   )}
                   <button
                     type="button"
-                    onClick={() => dispatch({ type: 'fontScale', scale: state.fontScale + 0.2 })}
-                    disabled={state.fontScale >= 1.6}
-                    title="字体更大：同样可读的情况下能容纳更多图"
+                    onClick={() => dispatch({ type: 'minFont', px: state.minFontPx + 2 })}
+                    disabled={state.minFontPx >= 20}
+                    title="屏幕上的字号更大（看到更少但更大，立即生效）"
                   >
                     调大字体
                   </button>

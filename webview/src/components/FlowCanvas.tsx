@@ -70,8 +70,8 @@ interface Props {
   layoutSignal: number;
   orientation: FlowOrientation;
   orientationMode: 'auto' | 'manual';
-  /** Canvas font scale: node/value text and boxes grow together (0.6–1.6). */
-  fontScale: number;
+  /** Minimum on-screen font size in px that fit() guarantees (9–20). */
+  minFontPx: number;
   syncing: boolean;
   apiRef: React.MutableRefObject<CanvasApi | null>;
   onViewport: (viewport: Viewport) => void;
@@ -235,9 +235,9 @@ export function FlowCanvas(props: Props) {
     // The viewer must always be able to read EVERY label — including the
     // small kind tags (库引用/数据处理) and the effect line — not just the
     // node title. The floor references the title font (14px); the smaller
-    // labels are sized so they stay readable at the same zoom.
-    const minReadablePx = Math.min(18, Math.max(10, Math.round(size.height * 0.013)));
-    const floor = Math.min(1.2, minReadablePx / (14 * props.fontScale));
+    // labels are sized so they stay readable at the same zoom. The floor
+    // itself is the user's 字号 setting (minFontPx).
+    const floor = Math.min(1.2, props.minFontPx / 14);
     const zoom = clamp(Math.max(ideal, floor), 0.05, 1.2);
     const clamped = ideal < zoom - 1e-6;
     props.onViewport({
@@ -246,7 +246,7 @@ export function FlowCanvas(props: Props) {
       zoom,
     });
     props.onFitClamped?.(clamped);
-  }, [size.width, size.height, props.onViewport, props.onFitClamped, props.fontScale]);
+  }, [size.width, size.height, props.onViewport, props.onFitClamped, props.minFontPx]);
 
   const lastFitSignal = useRef(-1);
   const previousSize = useRef({ width: 0, height: 0 });
@@ -369,6 +369,17 @@ export function FlowCanvas(props: Props) {
     if (!rect) return;
     zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
   };
+
+  // 字号（minFontPx）变化时缩放立即跟手：点 A+ 屏幕上当场变大，
+  // 而不是等下一次适应窗口才生效
+  const previousMinFont = useRef(props.minFontPx);
+  useEffect(() => {
+    const previous = previousMinFont.current;
+    previousMinFont.current = props.minFontPx;
+    if (previous === props.minFontPx) return;
+    zoomCenter(props.minFontPx / previous);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.minFontPx]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -740,7 +751,6 @@ export function FlowCanvas(props: Props) {
         className="canvas-world"
         style={{
           transform: `translate(${props.viewport.x}px, ${props.viewport.y}px) scale(${props.viewport.zoom})`,
-          ['--fc-font-scale' as string]: props.fontScale,
         }}
       >
         <Edges

@@ -388,7 +388,7 @@ describe('layout and placement', () => {
         warnings: [],
       };
       layoutGraph(graph, { orientation: 'vertical', width: 1000, height: 1400 });
-      expect(NODE_WIDTH()).toBeCloseTo(345);
+      expect(NODE_WIDTH()).toBeCloseTo(375);
       expect(nodeHeight(a)).toBeCloseTo((74 + 2 * 27 + 14) * 1.5);
       // boxes scale, the row gap does not: neighbours sit scaled-width apart
       expect(b.position.x - a.position.x).toBeCloseTo(NODE_WIDTH() + 44);
@@ -791,10 +791,13 @@ describe('merged blocks', () => {
     const stages = collapsed.nodes.map((node) => node.stage).filter((stage): stage is number => stage !== undefined);
     expect(stages.length).toBe(collapsed.nodes.length);
     // the load chain runs in order: read (1) -> index (2) -> morph (3)
+    // block names drop the redundant kind prefix — the origin tag carries it
     const byName = new Map(collapsed.nodes.map((node) => [node.name, node.stage]));
     expect(byName.get('读取并初始化')).toBe(1);
     expect(byName.get('索引整理')).toBe(2);
-    expect((byName.get('格式转换：df → float') ?? 0)).toBeGreaterThanOrEqual(3);
+    expect((byName.get('df → float') ?? 0)).toBeGreaterThanOrEqual(3);
+    const morphBlock = collapsed.nodes.find((node) => node.name === 'df → float');
+    expect(morphBlock?.category).toBe('格式转换');
   });
 
   it('appends an AI-generated module as a new segment', () => {
