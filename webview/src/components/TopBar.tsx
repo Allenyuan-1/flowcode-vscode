@@ -149,14 +149,14 @@ export function TopBar(props: Props) {
               disabled={props.fontScale <= 0.6}
               title="减小节点字体"
             >A−</button>
-            <span className="font-value" title={`节点字体大小：${Math.round(props.fontScale * 100)}%（图太大看不清时调大）`}>
+            <span className="font-value" title={`节点字体大小：${Math.round(props.fontScale * 100)}%（适应窗口时字体始终不小于可读大小）`}>
               {Math.round(props.fontScale * 100)}%
             </span>
             <button
               className="font-plus"
               onClick={() => props.onFontScale(0.1)}
               disabled={props.fontScale >= 1.6}
-              title="增大节点字体"
+              title="增大节点字体：同样可读的情况下能容纳更多图"
             >A+</button>
           </div>
         )}

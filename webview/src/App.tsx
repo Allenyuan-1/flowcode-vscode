@@ -40,6 +40,7 @@ export default function App() {
   const [fileQuery, setFileQuery] = useState('');
   const [fileFitSignal, setFileFitSignal] = useState(0);
   const [paramEdit, setParamEdit] = useState<ParamEditTarget | null>(null);
+  const [fitClamped, setFitClamped] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [modGenOpen, setModGenOpen] = useState(false);
   const [modGenReq, setModGenReq] = useState('');
@@ -787,6 +788,7 @@ export default function App() {
                 syncing={state.syncing}
                 apiRef={canvasApi}
                 onViewport={(viewport) => dispatch({ type: 'viewport', viewport })}
+                onFitClamped={setFitClamped}
                 onReflow={reflow}
                 onSelect={handleSelect}
                 onMutate={handleMutate}
@@ -801,17 +803,32 @@ export default function App() {
                 onAddSample={addSample}
                 onRefresh={refresh}
               />
-              {!merged && state.viewport.zoom > 0 && graph && graph.nodes.length > 40 && canCollapse(graph) &&
-                13 * state.fontScale * state.viewport.zoom < 9 && (
+              {!merged && state.viewport.zoom > 0 && graph && canCollapse(graph) &&
+                (fitClamped || 13 * state.fontScale * state.viewport.zoom < 9) && (
                 <div className="canvas-suggest">
-                  <span>
-                    {graph.nodes.length} 个节点 · 缩放到 {Math.round(state.viewport.zoom * 100)}% 字体已小于可读大小
-                  </span>
+                  {13 * state.fontScale * state.viewport.zoom < 9 ? (
+                    <>
+                      <span>
+                        缩放到 {Math.round(state.viewport.zoom * 100)}% 字体已小于可读大小
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => dispatch({ type: 'fit' })}
+                        title="重新适应窗口（保证字体可读）"
+                      >
+                        适应窗口
+                      </button>
+                    </>
+                  ) : (
+                    <span>
+                      字体已保持在可读大小（{Math.round(state.viewport.zoom * 100)}%）· 图放不下，拖动或滚轮查看其余部分
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'fontScale', scale: state.fontScale + 0.2 })}
                     disabled={state.fontScale >= 1.6}
-                    title="节点文字和模块一起变大，再自动适应窗口"
+                    title="字体更大：同样可读的情况下能容纳更多图"
                   >
                     调大字体
                   </button>

@@ -75,6 +75,8 @@ interface Props {
   syncing: boolean;
   apiRef: React.MutableRefObject<CanvasApi | null>;
   onViewport: (viewport: Viewport) => void;
+  /** fit() stopped at the readability floor because the graph is too big. */
+  onFitClamped?: (clamped: boolean) => void;
   onReflow: (width: number, height: number, orientation: FlowOrientation) => void;
   onSelect: (selection: Selection) => void;
   onMutate: (mutate: (graph: FlowGraph) => void, options?: { history?: boolean; historyKey?: string }) => void;
@@ -226,17 +228,25 @@ export function FlowCanvas(props: Props) {
       return;
     }
     const padding = 44;
-    const zoom = clamp(
-      Math.min((size.width - padding * 2) / bounds.width, (size.height - padding * 2) / bounds.height),
-      0.05,
-      1.2,
+    const ideal = Math.min(
+      (size.width - padding * 2) / bounds.width,
+      (size.height - padding * 2) / bounds.height,
     );
+    // The viewer must always be able to read: fit never shrinks the node text
+    // below a readable fraction of the screen height (≈1.2%, clamped 9–16px).
+    // When the whole graph would need a smaller zoom, fit stops at this floor
+    // and the rest of the graph is reached by panning instead.
+    const minReadablePx = Math.min(16, Math.max(9, Math.round(size.height * 0.012)));
+    const floor = Math.min(1.2, minReadablePx / (13 * props.fontScale));
+    const zoom = clamp(Math.max(ideal, floor), 0.05, 1.2);
+    const clamped = ideal < zoom - 1e-6;
     props.onViewport({
       x: (size.width - bounds.width * zoom) / 2 - bounds.x * zoom,
       y: (size.height - bounds.height * zoom) / 2 - bounds.y * zoom,
       zoom,
     });
-  }, [size.width, size.height, props.onViewport]);
+    props.onFitClamped?.(clamped);
+  }, [size.width, size.height, props.onViewport, props.onFitClamped, props.fontScale]);
 
   const lastFitSignal = useRef(-1);
   const previousSize = useRef({ width: 0, height: 0 });
