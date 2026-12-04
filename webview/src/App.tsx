@@ -804,9 +804,9 @@ export default function App() {
                 onRefresh={refresh}
               />
               {!merged && state.viewport.zoom > 0 && graph && canCollapse(graph) &&
-                (fitClamped || 13 * state.fontScale * state.viewport.zoom < 9) && (
+                (fitClamped || 14 * state.fontScale * state.viewport.zoom < 10) && (
                 <div className="canvas-suggest">
-                  {13 * state.fontScale * state.viewport.zoom < 9 ? (
+                  {14 * state.fontScale * state.viewport.zoom < 10 ? (
                     <>
                       <span>
                         缩放到 {Math.round(state.viewport.zoom * 100)}% 字体已小于可读大小

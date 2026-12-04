@@ -389,7 +389,7 @@ describe('layout and placement', () => {
       };
       layoutGraph(graph, { orientation: 'vertical', width: 1000, height: 1400 });
       expect(NODE_WIDTH()).toBeCloseTo(345);
-      expect(nodeHeight(a)).toBeCloseTo((66 + 2 * 27 + 14) * 1.5);
+      expect(nodeHeight(a)).toBeCloseTo((74 + 2 * 27 + 14) * 1.5);
       // boxes scale, the row gap does not: neighbours sit scaled-width apart
       expect(b.position.x - a.position.x).toBeCloseTo(NODE_WIDTH() + 44);
       expect(graphBounds(graph).width).toBeCloseTo(2 * NODE_WIDTH() + 44);

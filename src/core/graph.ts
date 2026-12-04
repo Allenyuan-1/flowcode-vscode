@@ -29,10 +29,12 @@ export function getFontScale(): number {
 }
 
 const BASE_NODE_WIDTH = 230;
-const BASE_NODE_HEADER = 66;
+/** Head room for the 14px title + up to two lines of 12px effect text. */
+const BASE_NODE_HEADER = 74;
 const BASE_NODE_ROW = 27;
 const BASE_NODE_PAD_BOTTOM = 14;
-const BASE_VALUE_WIDTH = 112;
+/** Wider pill so 12px value names stay readable. */
+const BASE_VALUE_WIDTH = 128;
 const BASE_VALUE_HEIGHT = 46;
 
 export const NODE_WIDTH = (): number => BASE_NODE_WIDTH * fontScale;

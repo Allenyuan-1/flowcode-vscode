@@ -232,12 +232,12 @@ export function FlowCanvas(props: Props) {
       (size.width - padding * 2) / bounds.width,
       (size.height - padding * 2) / bounds.height,
     );
-    // The viewer must always be able to read: fit never shrinks the node text
-    // below a readable fraction of the screen height (≈1.2%, clamped 9–16px).
-    // When the whole graph would need a smaller zoom, fit stops at this floor
-    // and the rest of the graph is reached by panning instead.
-    const minReadablePx = Math.min(16, Math.max(9, Math.round(size.height * 0.012)));
-    const floor = Math.min(1.2, minReadablePx / (13 * props.fontScale));
+    // The viewer must always be able to read EVERY label — including the
+    // small kind tags (库引用/数据处理) and the effect line — not just the
+    // node title. The floor references the title font (14px); the smaller
+    // labels are sized so they stay readable at the same zoom.
+    const minReadablePx = Math.min(18, Math.max(10, Math.round(size.height * 0.013)));
+    const floor = Math.min(1.2, minReadablePx / (14 * props.fontScale));
     const zoom = clamp(Math.max(ideal, floor), 0.05, 1.2);
     const clamped = ideal < zoom - 1e-6;
     props.onViewport({
