@@ -732,7 +732,7 @@ export function FlowCanvas(props: Props) {
   const selectedNodeId = props.selected?.kind === 'node' ? props.selected.id : undefined;
   const selectedValueId = props.selected?.kind === 'value' ? props.selected.id : undefined;
   const selectedEdgeId = props.selected?.kind === 'edge' ? props.selected.id : undefined;
-  const focusPort = props.selected?.kind === 'port' ? { node: props.selected.node, port: props.selected.port } : null;
+  const focusPort = props.selected?.kind === 'port' ? props.selected : null;
 
   const focus = useMemo(() => computeFocus(props.graph, props.selected), [props.selected, props.graph]);
   const showFocus = focus.active || Boolean(focusPort);
@@ -848,7 +848,16 @@ export function FlowCanvas(props: Props) {
 
       {showFocus && (
         <div className={`focus-pill ${focus.portSide ? 'is-port' : ''}`}>
-          <Link2 size={13} />
+          {focusPort ? (
+            <div className="trace-direction" role="group" aria-label="追踪方向" onPointerDown={e => e.stopPropagation()}>
+              {[true, false].map(upstream => (
+                <button key={String(upstream)} aria-pressed={Boolean(focusPort.upstream) === upstream}
+                  onClick={() => props.onSelect({ ...focusPort, upstream })}>
+                  {upstream ? '追溯来源' : '后续用途'}
+                </button>
+              ))}
+            </div>
+          ) : <Link2 size={13} />}
           <span className="focus-label">
             {focus.portSide ? `端口 ${focus.title}` : `聚焦：${focus.title}`}
           </span>

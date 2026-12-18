@@ -29,7 +29,7 @@ export type Selection =
   | { kind: 'value'; id: string }
   | { kind: 'edge'; id: string }
   /** A port dot: keeps the graph readable by following its downstream usage. */
-  | { kind: 'port'; node: string; port: string }
+  | { kind: 'port'; node: string; port: string; upstream?: boolean }
   | null;
 
 export interface AppState {

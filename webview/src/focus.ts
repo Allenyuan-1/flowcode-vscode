@@ -7,6 +7,7 @@ export interface FocusItem {
   name: string;
   kind: 'method' | 'value';
   meta: string;
+  depth?: number;
 }
 
 export interface FocusState {
@@ -14,13 +15,13 @@ export interface FocusState {
   active: boolean;
   /** Edges highlighted because they belong to the focused thing. */
   edges: Set<string>;
-  /** Edges highlighted only because they are downstream of the focus. */
+  /** Indirect edges along the selected direction. */
   follow: Set<string>;
   /** Nodes that stay lit. */
   nodes: Set<string>;
   title: string;
   summary: string;
-  /** Downstream chain, nearest first (the "后续用途" list). */
+  /** Dependencies or consumers, nearest first. */
   chain: FocusItem[];
   portNode?: string;
   portId?: string;
@@ -66,16 +67,20 @@ function walkDownstream(
   const nodes = new Set<string>();
   const chain: string[] = [];
   const seen = new Set<string>();
+  const outgoing = new Map<string, FlowGraph['edges']>();
+  for (const edge of graph.edges) {
+    const list = outgoing.get(edge.from.node) ?? [];
+    list.push(edge);
+    outgoing.set(edge.from.node, list);
+  }
   const queue = [...startIds];
-  while (queue.length) {
-    const id = queue.shift()!;
+  for (const id of queue) {
     if (seen.has(id)) continue;
     seen.add(id);
     nodes.add(id);
     const node = findNode(graph, id);
-    if (node && !isValueNode(node)) chain.push(id);
-    for (const edge of graph.edges) {
-      if (edge.from.node !== id) continue;
+    if (node) chain.push(id);
+    for (const edge of outgoing.get(id) ?? []) {
       edges.add(edge.id);
       follow.add(edge.id);
       nodes.add(edge.to.node);
@@ -104,9 +109,60 @@ function lookupPort(graph: FlowGraph, nodeId: string, portId: string): PortLooku
   return null;
 }
 
-function portFocus(graph: FlowGraph, selection: { node: string; port: string }): FocusState {
+type PortSelection = Extract<Selection, { kind: 'port' }>;
+
+/** Follow only the selected input at the boundary, then all possible dependencies. */
+function upstreamFocus(graph: FlowGraph, selection: PortSelection, info: PortLookup): FocusState {
+  const byId = new Map([...graph.nodes, ...graph.values].map(node => [node.id, node]));
+  const incoming = new Map<string, FlowGraph['edges']>();
+  for (const edge of graph.edges) {
+    const list = incoming.get(edge.to.node) ?? [];
+    list.push(edge);
+    incoming.set(edge.to.node, list);
+  }
+  const edges = new Set<string>();
+  const follow = new Set<string>();
+  const nodes = new Set([selection.node]);
+  const chain: FocusItem[] = [];
+  const queue = [{ node: info.node, depth: 0 }];
+  const roots: string[] = [];
+  for (const { node, depth } of queue) {
+    const singleInput = depth === 0 && info.side === 'in';
+    const links = (incoming.get(node.id) ?? []).filter(e => !singleInput || e.to.port === selection.port);
+    const connected = new Set(links.map(e => e.to.port));
+    const defaults = isValueNode(node) ? [] : node.inputs
+      .filter(p => (!singleInput || p.id === selection.port) && !connected.has(p.id))
+      .map(p => p.name + ' = ' + (p.defaultValue?.trim() || (p.optional ? '可省略' : '未连接')));
+    roots.push(...defaults.map(value => node.name + '.' + value));
+    if (!links.length && !defaults.length) roots.push(node.name);
+    if (!singleInput) {
+      chain.push({
+        id: node.id, name: node.name, depth,
+        kind: isValueNode(node) ? 'value' : 'method',
+        meta: defaults.join(' · ') || nodeMeta(node),
+      });
+    }
+    for (const edge of links) {
+      edges.add(edge.id);
+      if (depth) follow.add(edge.id);
+      const source = byId.get(edge.from.node);
+      if (!source || nodes.has(source.id)) continue;
+      nodes.add(source.id);
+      queue.push({ node: source, depth: depth + 1 });
+    }
+  }
+  return {
+    active: true, nodes, edges, follow, chain,
+    title: isValueNode(info.node) ? info.node.name : info.node.name + '.' + info.name,
+    summary: roots.length ? '来源：' + roots.join(' · ') : '未找到独立来源，请检查循环依赖',
+    portNode: selection.node, portId: selection.port, portName: info.name, portSide: info.side,
+  };
+}
+
+function portFocus(graph: FlowGraph, selection: PortSelection): FocusState {
   const info = lookupPort(graph, selection.node, selection.port);
   if (!info) return EMPTY;
+  if (selection.upstream) return upstreamFocus(graph, selection, info);
   const attached = graph.edges.filter((edge) =>
     info.side === 'in'
       ? edge.to.node === selection.node && edge.to.port === selection.port
@@ -152,12 +208,7 @@ function portFocus(graph: FlowGraph, selection: { node: string; port: string }):
   if (!attached.length) {
     summary = info.side === 'in' ? '这个输入还没接线' : '这个输出还没接线，暂无后续用途';
   } else if (info.side === 'out') {
-    summary = chain.length
-      ? `后续 ${chain.length} 处：${preview(items)}`
-      : `直接连到 ${attached
-          .map((edge) => nameOf(graph, edge.to.node))
-          .filter((name, index, list) => list.indexOf(name) === index)
-          .join('、')}`;
+    summary = `后续 ${chain.length} 处：${preview(items)}`;
   } else {
     const after = items.slice(1);
     summary = after.length

@@ -4246,3 +4246,20 @@ body.vscode-light .error-banner.is-syntax {
   stroke-width: 4px;
   stroke-linejoin: round;
 }
+
+.focus-pill.is-port { height: 34px; padding-left: 4px; }
+.is-port .focus-label { max-width: 32%; }
+.trace-direction { display: flex; flex: none; gap: 2px; }
+.trace-direction button {
+  width: auto;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 14px;
+  font-size: 11px;
+  white-space: nowrap;
+  background: transparent;
+}
+.trace-direction button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fc-accent) 16%, transparent);
+  color: var(--fc-accent);
+}

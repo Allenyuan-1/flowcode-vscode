@@ -452,11 +452,11 @@ function PortPanel({
   graph,
   onSelect,
 }: {
-  selection: { node: string; port: string };
+  selection: Extract<Selection, { kind: 'port' }>;
   graph: FlowGraph;
   onSelect: Props['onSelect'];
 }) {
-  const focus = computeFocus(graph, { kind: 'port', node: selection.node, port: selection.port });
+  const focus = computeFocus(graph, selection);
   const node = findNode(graph, selection.node);
   if (!node) return null;
   const side = focus.portSide ?? 'out';
@@ -488,9 +488,9 @@ function PortPanel({
         </div>
       </div>
 
-      <SectionTitle extra={<span className="section-count">{focus.chain.length}</span>}>后续用途</SectionTitle>
+      <SectionTitle extra={<span className="section-count">{focus.chain.length}</span>}>{selection.upstream ? '上游依赖' : '后续用途'}</SectionTitle>
       <div className="port-chain">
-        {focus.chain.length === 0 && (
+        {!selection.upstream && focus.chain.length === 0 && (
           <div className="empty-inline">
             {side === 'out' ? '这条输出还没有下游连线' : '这个输入还没有接线'}
           </div>
@@ -502,7 +502,7 @@ function PortPanel({
             onClick={() => onSelect(item.kind === 'value' ? { kind: 'value', id: item.id } : { kind: 'node', id: item.id })}
             title={item.meta}
           >
-            <span className="port-chain-index">{index + 1}</span>
+            <span className="port-chain-index">{item.depth ?? index + 1}</span>
             <span className="port-chain-name">{item.name}</span>
             <span className="port-chain-meta">{item.meta}</span>
           </button>
@@ -512,7 +512,9 @@ function PortPanel({
       <div className="info-card">
         <div className="info-title">端口聚焦</div>
         <p>
-          {attached.length
+          {selection.upstream ? (
+            <>{focus.summary}。数字表示与所选端口相隔的连线数。同层可能有多个分支。按图中连线推断，方法内部可能只使用部分输入。</>
+          ) : attached.length
             ? `${side === 'in' ? '数据来自' : '数据流到'} ${direct.join('、')}，后续会继续向下游传递。`
             : '端口未连接，所以画布上没有相关连线。'}
           {' '}再点一次端口即可取消聚焦。
@@ -724,7 +726,7 @@ export function Inspector(props: Props) {
             />
           )}
           {edge && <EdgePanel edgeId={edge} graph={graph} onDelete={props.onDeleteSelection} />}
-          {port && <PortPanel selection={{ node: port.node, port: port.port }} graph={graph} onSelect={props.onSelect} />}
+          {port && <PortPanel selection={port} graph={graph} onSelect={props.onSelect} />}
           {!selected && (
             <Overview
               graph={graph}
